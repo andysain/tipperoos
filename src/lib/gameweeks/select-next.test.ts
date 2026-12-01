@@ -313,6 +313,114 @@ describe("selectNextGameweekSlots", () => {
   });
 });
 
+// Issue #231 / ADR 0014 D6: candidates are only fixtures that can still be
+// picked -- `scheduled` and not yet inside the 5-minute pick-lock window.
+describe("selectNextGameweekSlots candidate pool (issue #231)", () => {
+  const NOW = new Date("2026-08-25T12:00:00Z");
+  const FUTURE = "2026-08-29T15:00:00Z";
+
+  const POOL_TEAMS = [
+    { id: "team-top-a", previous_season_position: 1 },
+    { id: "team-top-b", previous_season_position: 2 },
+    { id: "team-next-a", previous_season_position: 3 },
+    { id: "team-next-b", previous_season_position: 4 },
+    { id: "team-pp-a", previous_season_position: 10 },
+    { id: "team-pp-b", previous_season_position: 11 },
+    { id: "team-other-a", previous_season_position: 12 },
+    { id: "team-other-b", previous_season_position: 13 },
+  ];
+
+  function seed(gw2Fixtures: Row[]) {
+    return fakeSupabase({
+      competitions: [COMPETITION],
+      gameweeks: [gameweek({ number: 1, match_1_id: "m1", match_2_id: "m2" })],
+      matches: [
+        match("m1", { status: "completed", matchday: 1 }),
+        match("m2", { status: "completed", matchday: 1 }),
+        ...gw2Fixtures,
+      ],
+      teams: POOL_TEAMS,
+    });
+  }
+
+  const top = (overrides: Partial<Row>) =>
+    match("top", { kickoff_time: FUTURE, provider_match_id: "100", ...overrides });
+  const next = () =>
+    match("next", { kickoff_time: FUTURE, provider_match_id: "101" });
+  const other = () =>
+    match("other", { kickoff_time: FUTURE, provider_match_id: "103" });
+
+  async function selectGw2(tables: ReturnType<typeof seed>) {
+    const selected = await selectNextGameweekSlots(tables.client, {
+      now: NOW,
+      random: () => 0,
+    });
+    return {
+      selected,
+      gw2: tables.tables.gameweeks.find((g) => g.number === 2),
+    };
+  }
+
+  it("never picks a completed fixture as Match 1, even when it tops the ranking", async () => {
+    const { gw2 } = await selectGw2(
+      seed([
+        top({ status: "completed", kickoff_time: "2026-08-24T15:00:00Z" }),
+        next(),
+      ]),
+    );
+    expect(gw2?.match_1_id).toBe("next");
+  });
+
+  it("never picks a still-`scheduled` fixture whose kickoff has passed", async () => {
+    const { gw2 } = await selectGw2(
+      seed([top({ kickoff_time: "2026-08-25T11:00:00Z" }), next()]),
+    );
+    expect(gw2?.match_1_id).toBe("next");
+  });
+
+  it("excludes a fixture already inside its 5-minute pick-lock window", async () => {
+    const { gw2 } = await selectGw2(
+      seed([top({ kickoff_time: "2026-08-25T12:04:00Z" }), next()]),
+    );
+    expect(gw2?.match_1_id).toBe("next");
+  });
+
+  it("keeps a fixture just outside the lock window eligible", async () => {
+    const { gw2 } = await selectGw2(
+      seed([top({ kickoff_time: "2026-08-25T12:06:00Z" }), next()]),
+    );
+    expect(gw2?.match_1_id).toBe("top");
+  });
+
+  it("never draws a postponed fixture with a future kickoff as Match 2", async () => {
+    // Unfiltered, Match 2's pool would be [pp, other] and random 0 draws pp.
+    const { gw2 } = await selectGw2(
+      seed([
+        top({}),
+        match("pp", {
+          status: "postponed",
+          kickoff_time: FUTURE,
+          provider_match_id: "102",
+        }),
+        other(),
+      ]),
+    );
+    expect(gw2?.match_1_id).toBe("top");
+    expect(gw2?.match_2_id).toBe("other");
+  });
+
+  it("writes nothing when no fixture in the next round can still be picked", async () => {
+    const tables = seed([
+      top({ status: "completed", kickoff_time: "2026-08-24T15:00:00Z" }),
+      match("pp", { status: "postponed", kickoff_time: FUTURE }),
+    ]);
+    const { selected, gw2 } = await selectGw2(tables);
+    expect(selected).toBe(0);
+    expect(gw2).toBeUndefined();
+    expect(tables.tables.gameweeks.length).toBe(1);
+  });
+});
+
 describe("LIVE_STANDINGS_STALE_MS", () => {
   // Standings older than 48 hours are stale (issue #92 D4). Pinned as a
   // literal because a second reader now shares it (issue #214).
