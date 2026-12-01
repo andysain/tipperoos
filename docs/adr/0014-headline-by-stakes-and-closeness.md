@@ -125,7 +125,7 @@ The sync cron runs until 23:59 UTC, so late finishes are picked up within 30 min
 
 ### D6 — Candidates are fixtures that can still be picked
 
-The candidates are round N+1's fixtures that are `scheduled` and kick off after the moment of selection. The same filtered pool feeds Match 1 and Match 2. That fixes the existing Match 1 bug noted above.
+The candidates are round N+1's fixtures that are `scheduled` and not yet pick-locked at the moment of selection (kickoff minus the 5-minute lock window, the same `isMatchLocked` check pick filing uses — refined in #231's decision log D1). The same filtered pool feeds Match 1 and Match 2. That fixes the existing Match 1 bug noted above.
 
 ### D7 — Written once, with its reason and an audit trail
 
