@@ -240,9 +240,9 @@ export async function POST(request: Request) {
     return 1;
   });
 
-  // Issue #92 D3: next-gameweek Tipped Match selection, placed after scoring
-  // so it sees this cycle's newly-completed matches feed straight into
-  // isGameweekScoringComplete. Own failure domain, own sync_log entry --
+  // Issue #92 D3: next-gameweek Tipped Match selection, placed after the
+  // match updates so this cycle's newly-completed results feed straight into
+  // its end-of-round check (#232). Own failure domain, own sync_log entry --
   // never touches the "matches" or "scoring" rows above.
   const selectionFailed = await runIsolatedStep(supabase, "selection", () =>
     selectNextGameweekSlots(supabase),

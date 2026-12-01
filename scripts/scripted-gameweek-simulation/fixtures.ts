@@ -125,6 +125,7 @@ export async function createSimulationWorld(
     team_a_id: teamAId,
     team_b_id: teamBId,
     kickoff_time: pastIso(3), // already past -> narrative "locked"
+    matchday: 1, // round 1 -- selection waits for the whole round (#232)
   });
   created.matches.push(matchOneId);
 
@@ -135,6 +136,7 @@ export async function createSimulationWorld(
     team_a_id: teamBId,
     team_b_id: teamAId,
     kickoff_time: pastIso(3),
+    matchday: 1,
   });
   created.matches.push(matchTwoId);
 

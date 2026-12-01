@@ -15,7 +15,7 @@ import {
 
 // Golden values are docs/admin-ui-spec.md §5's freshness table -- match sync
 // green within 60 min / red after 6 h, standings green within 24 h / red
-// after 72 h, and the "next gameweek selected" red window of 48 h before the
+// after 72 h, and the "next gameweek selected" red window of 36 h before the
 // first fixture. A wrong constant here means the admin never sees a stale
 // sync, which means picks lock against a drifted kickoff -- the exact
 // failure this surface exists to prevent, so the numbers get pinned
@@ -40,9 +40,9 @@ describe("freshness thresholds (spec §5)", () => {
     );
   });
 
-  it("pins the next-gameweek-selection red window at 48 h", () => {
-    expect(NEXT_GAMEWEEK_SELECTION_RED_WINDOW_MS).toBe(172_800_000);
-    expect(NEXT_GAMEWEEK_SELECTION_RED_WINDOW_MS / 3_600_000).toBe(48);
+  it("pins the next-gameweek-selection red window at 36 h", () => {
+    expect(NEXT_GAMEWEEK_SELECTION_RED_WINDOW_MS).toBe(129_600_000);
+    expect(NEXT_GAMEWEEK_SELECTION_RED_WINDOW_MS / 3_600_000).toBe(36);
   });
 
   it("pins the season length at 38 gameweeks", () => {
@@ -139,7 +139,7 @@ describe("nextGameweekSelectionState", () => {
     expect(nextGameweekSelectionState(base)).toBe("amber");
   });
 
-  it("is amber when unselected and the first fixture is more than 48 h away", () => {
+  it("is amber when unselected and the first fixture is more than 36 h away", () => {
     expect(
       nextGameweekSelectionState({
         ...base,
@@ -150,7 +150,7 @@ describe("nextGameweekSelectionState", () => {
     ).toBe("amber");
   });
 
-  it("is red when unselected and the first fixture is inside 48 h or already past", () => {
+  it("is red when unselected and the first fixture is inside 36 h or already past", () => {
     expect(
       nextGameweekSelectionState({
         ...base,

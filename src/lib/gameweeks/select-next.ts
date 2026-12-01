@@ -10,7 +10,7 @@ import {
   type RankSource,
 } from "@/lib/match-selection/rules";
 import { isMatchLocked } from "@/lib/competitions/scope";
-import { isGameweekScoringComplete, toScoringSlot } from "./completion";
+import { isRoundReadyForSelection } from "./round-ready";
 
 /**
  * Production wiring for the per-gameweek Tipped Match selection runner
@@ -144,23 +144,6 @@ async function selectForCompetition(
 
   const latest = withAnySlot.reduce((a, b) => (b.number > a.number ? b : a));
 
-  const slotMatchIds = [latest.match_1_id, latest.match_2_id].filter(
-    (id): id is string => id !== null,
-  );
-  const slotMatchById = await loadMatches(supabase, slotMatchIds);
-
-  const slot1 = toScoringSlot(
-    latest.match_1_id,
-    latest.match_1_voided_at,
-    slotMatchById,
-  );
-  const slot2 = toScoringSlot(
-    latest.match_2_id,
-    latest.match_2_voided_at,
-    slotMatchById,
-  );
-  if (!isGameweekScoringComplete(slot1, slot2)) return false;
-
   const nextNumber = latest.number + 1;
   const existing = gameweeks.find(
     (gw) => gw.season_id === latest.season_id && gw.number === nextNumber,
@@ -187,6 +170,28 @@ async function selectForCompetition(
   // clean no-op, not a failure, unlike #89's GW1 seeding where an empty pool
   // is an error.
   if (pickable.length === 0) return false;
+
+  // Issue #232 / ADR 0014 D5: wait for the end of round N (or the 48h
+  // fallback), not just its two Tipped Matches. The first kickoff comes from
+  // `pickable` (#232 D1) so an already-played brought-forward fixture can't
+  // put it in the past and fire the fallback early.
+  const nextRoundFirstKickoff = new Date(
+    Math.min(...pickable.map((m) => new Date(m.kickoff_time).getTime())),
+  );
+  const { data: roundRows, error: roundError } = await supabase
+    .from("matches")
+    .select("kickoff_time, status")
+    .eq("season_id", latest.season_id)
+    .eq("matchday", latest.number);
+  if (roundError) throw roundError;
+  const ready = isRoundReadyForSelection({
+    roundFixtures: (
+      (roundRows ?? []) as Pick<MatchRow, "kickoff_time" | "status">[]
+    ).map((m) => ({ status: m.status, kickoffTime: new Date(m.kickoff_time) })),
+    nextRoundFirstKickoff,
+    now,
+  });
+  if (!ready) return false;
 
   const fixtures: SelectionFixture[] = pickable.map((m) => ({
     id: m.id,
@@ -329,19 +334,6 @@ async function loadGameweeksByCompetition(
     byCompetition.set(row.competition_id, bucket);
   }
   return byCompetition;
-}
-
-async function loadMatches(
-  supabase: SupabaseClient,
-  matchIds: string[],
-): Promise<Map<string, MatchRow>> {
-  if (matchIds.length === 0) return new Map();
-  const { data, error } = await supabase
-    .from("matches")
-    .select("id, team_a_id, team_b_id, kickoff_time, status, provider_match_id")
-    .in("id", matchIds);
-  if (error) throw error;
-  return new Map(((data ?? []) as MatchRow[]).map((m) => [m.id, m]));
 }
 
 async function loadTeams(

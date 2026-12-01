@@ -21,8 +21,10 @@ export const STANDINGS_SYNC_RED_AFTER_MS = 72 * 60 * 60 * 1000; // 72 h
 
 // Spec §5: the "next gameweek selected" signal goes red once the next
 // gameweek's first fixture is inside this window and Match 1 is still
-// unchosen.
-export const NEXT_GAMEWEEK_SELECTION_RED_WINDOW_MS = 48 * 60 * 60 * 1000; // 48 h
+// unchosen. 36 h, not 48 h (issue #232 D5): selection's own 48 h fallback
+// can land up to ~10.5 h late when the mark falls in the overnight sync gap
+// (~37.5 h notice), so red still means something is broken.
+export const NEXT_GAMEWEEK_SELECTION_RED_WINDOW_MS = 36 * 60 * 60 * 1000; // 36 h
 
 // A Premier League season is 38 gameweeks (CLAUDE.md -> "an ongoing
 // ~38-gameweek season"). Used only to tell "the next gameweek isn't
@@ -94,8 +96,8 @@ export interface NextGameweekSelectionInput {
 /**
  * "Next gameweek selected" (docs/admin-ui-spec.md §5):
  * - green: nothing is due, or Match 1 is already chosen;
- * - red: unchosen and the first fixture is within 48 h (or already past);
- * - amber: unchosen, but the first fixture is more than 48 h away or not
+ * - red: unchosen and the first fixture is within 36 h (or already past);
+ * - amber: unchosen, but the first fixture is more than 36 h away or not
  *   yet scheduled.
  */
 export function nextGameweekSelectionState(

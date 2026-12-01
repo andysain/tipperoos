@@ -67,9 +67,10 @@ scoring report:
    even for matches with a voided slot signal toggled, and the authoritative
    slot signal wins in the final state.
 9. **post-void leaderboards** — still scoped, still right.
-10. **selection runner** (issue #92) — both competitions' gameweek 1s are by
-    now scoring-complete; adds a real matchday-2 fixture pool and calls
-    `selectNextGameweekSlots`, scoped via `competitionIds` to just this
+10. **selection runner** (issue #92, #232) — both competitions' gameweek 1s
+    are by now scoring-complete; adds a real matchday-2 fixture pool and an
+    unplayed round-1 fixture, asserts nothing is selected while the round is
+    incomplete, completes it, then calls `selectNextGameweekSlots`, scoped via `competitionIds` to just this
     world's two competitions so it never touches any other competition on
     shared staging. Asserts gameweek 2 is written for both from that pool,
     and that a repeat invocation selects nothing new (write-once).

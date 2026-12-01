@@ -13,6 +13,7 @@ export function GameweekHeader({
   filedOpenSlots,
   openSlots,
   missedSlots,
+  awaitingNextGameweek,
 }: {
   gameweekNumber: number;
   earliestOpenKickoffUtcIso: string | null;
@@ -23,6 +24,8 @@ export function GameweekHeader({
   openSlots: number;
   /** Slots that locked with no pick from this player. */
   missedSlots: number;
+  /** Every slot finished and the next gameweek isn't chosen yet (#232 D6). */
+  awaitingNextGameweek: boolean;
 }) {
   // The lock instant, not the raw kickoff, or the deadline visibly
   // misleads a player by 5 minutes.
@@ -75,6 +78,13 @@ export function GameweekHeader({
             {filedOpenSlots} of {openSlots} picks in
           </p>
         )
+      ) : awaitingNextGameweek ? (
+        // Since #232 the next round is chosen after this round's last game,
+        // so a finished board can sit here for days -- say why.
+        <p role="status" className={`${T.caption} font-semibold ${TX.muted}`}>
+          Gameweek {gameweekNumber + 1}&apos;s matches are chosen after this
+          round&apos;s last game.
+        </p>
       ) : null}
     </div>
   );

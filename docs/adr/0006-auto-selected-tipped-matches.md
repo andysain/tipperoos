@@ -36,8 +36,9 @@ slots anyway, so the two Tipped Matches tend to land in different windows
 without engineering it. Within a single Gameweek every club plays exactly
 once, so the two slots can never share a club and no rule is needed for that.
 
-**When selection runs.** As soon as the previous Gameweek's Tipped Matches are
-complete, giving players roughly four to five days' notice. It runs on the existing
+**When selection runs.** ~~As soon as the previous Gameweek's Tipped Matches are
+complete, giving players roughly four to five days' notice.~~ _Amended 2026-12-01
+— see "Amendment (2026-12-01)" below and ADR 0014 D5._ It runs on the existing
 fixture-sync cadence; no new infrastructure. Gameweek 1 has no previous
 Gameweek, so its two slots are chosen once by a seed script alongside fixture
 seeding, both computable from last season's table with no live data.
@@ -125,3 +126,13 @@ club headlining one week disqualified its marquee fixture the next (Man City v
 Liverpool in Gameweek 6 had to be swapped in by hand). The variety it bought
 wasn't worth losing the fixtures the slot exists to surface. Accepted cost:
 the same top clubs can now headline several weeks running.
+
+## Amendment (2026-12-01): selection runs at the end of the round
+
+Per `docs/adr/0014-headline-by-stakes-and-closeness.md` D5 (issue #232), the
+next Gameweek is selected once every fixture of the previous round that kicks
+off before the next round's first kickoff is completed or postponed, or 48
+hours before that first kickoff, whichever comes first — no longer as soon as
+the two Tipped Matches finish. The first kickoff counts only fixtures that can
+still be picked. For a normal weekend round that means Sunday or Monday night
+UK time.

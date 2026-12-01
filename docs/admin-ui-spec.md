@@ -109,7 +109,7 @@ then hand off to the three sections.
 | ---------------------- | ------------------------------------------------------- | --------------------------------------------------------- |
 | Match sync             | last `sync_log` success of type `matches` within 60 min | no success in 6 h                                         |
 | Standings sync         | last success within 24 h                                | no success in 72 h                                        |
-| Next gameweek selected | the next unstarted gameweek has `match_1_id` set        | its first fixture is inside 48 h and `match_1_id` is null |
+| Next gameweek selected | the next unstarted gameweek has `match_1_id` set        | its first fixture is inside 36 h and `match_1_id` is null |
 | Picks filed            | — (informational)                                       | —                                                         |
 | Locked-out players     | none currently locked                                   | any player locked right now                               |
 
