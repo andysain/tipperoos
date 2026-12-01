@@ -15,13 +15,27 @@ const TEAM_ID_BY_PROVIDER_ID = new Map([
 ]);
 
 function payload(
-  table: Array<{ position: number; teamId: string; playedGames: number }>,
+  table: Array<{
+    position: number;
+    teamId: string;
+    playedGames: number;
+    points?: number;
+    goalDifference?: number;
+  }>,
 ) {
   return {
     standings: [
       {
         type: "HOME",
-        table: [{ position: 1, team: { id: 1 }, playedGames: 99 }],
+        table: [
+          {
+            position: 1,
+            team: { id: 1 },
+            playedGames: 99,
+            points: 99,
+            goalDifference: 99,
+          },
+        ],
       },
       {
         type: "TOTAL",
@@ -29,11 +43,21 @@ function payload(
           position: row.position,
           team: { id: Number(row.teamId) },
           playedGames: row.playedGames,
+          points: row.points ?? 0,
+          goalDifference: row.goalDifference ?? 0,
         })),
       },
       {
         type: "AWAY",
-        table: [{ position: 1, team: { id: 1 }, playedGames: 88 }],
+        table: [
+          {
+            position: 1,
+            team: { id: 1 },
+            playedGames: 88,
+            points: 88,
+            goalDifference: 88,
+          },
+        ],
       },
     ],
   };
@@ -43,8 +67,20 @@ describe("mapStandingsToRows", () => {
   it("maps TOTAL table entries to standings rows, ignoring HOME/AWAY", () => {
     const result = mapStandingsToRows(
       payload([
-        { position: 1, teamId: "2", playedGames: 10 },
-        { position: 2, teamId: "1", playedGames: 10 },
+        {
+          position: 1,
+          teamId: "2",
+          playedGames: 10,
+          points: 24,
+          goalDifference: 15,
+        },
+        {
+          position: 2,
+          teamId: "1",
+          playedGames: 10,
+          points: 21,
+          goalDifference: 9,
+        },
       ]),
       TEAM_ID_BY_PROVIDER_ID,
       SEASON_ID,
@@ -57,11 +93,58 @@ describe("mapStandingsToRows", () => {
       season_id: SEASON_ID,
       position: 1,
       played: 10,
+      points: 24,
+      goal_difference: 15,
       updated_at: NOW.toISOString(),
     });
     expect(result.rows[1].position).toBe(2);
     expect(result.rows[1].played).toBe(10);
     expect(result.unmatchedProviderTeamIds.length).toBe(0);
+  });
+
+  it("passes the provider's points and goal difference through, including negative and zero goal difference", () => {
+    // Points come straight from the provider, so a deduction (here, a club
+    // on 3 points from 10 games) is carried rather than recomputed.
+    const result = mapStandingsToRows(
+      payload([
+        {
+          position: 1,
+          teamId: "2",
+          playedGames: 10,
+          points: 24,
+          goalDifference: 15,
+        },
+        {
+          position: 2,
+          teamId: "1",
+          playedGames: 10,
+          points: 13,
+          goalDifference: 0,
+        },
+        {
+          position: 3,
+          teamId: "3",
+          playedGames: 10,
+          points: 3,
+          goalDifference: -12,
+        },
+      ]),
+      TEAM_ID_BY_PROVIDER_ID,
+      SEASON_ID,
+      NOW,
+    );
+
+    expect(
+      result.rows.map(({ team_id, points, goal_difference }) => ({
+        team_id,
+        points,
+        goal_difference,
+      })),
+    ).toEqual([
+      { team_id: "team-city", points: 24, goal_difference: 15 },
+      { team_id: "team-arsenal", points: 13, goal_difference: 0 },
+      { team_id: "team-united", points: 3, goal_difference: -12 },
+    ]);
   });
 
   it("skips an entry whose provider team id matches no known team, without dropping the rest", () => {
