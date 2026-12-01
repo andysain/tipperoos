@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isRoundReadyForSelection, type RoundFixture } from "./round-ready";
+import {
+  SELECTION_FALLBACK_MS,
+  isRoundReadyForSelection,
+  type RoundFixture,
+} from "./round-ready";
 
 // Golden values hand-derived from issue #232's Rule / ADR 0014 D5: round
 // N+1 is selected once every round-N fixture kicking off before round N+1's
@@ -124,5 +128,63 @@ describe("isRoundReadyForSelection", () => {
         now: at("2026-12-06T09:00:00Z"),
       }),
     ).toBe(true);
+  });
+});
+
+// Sweeps `now` hourly from a week out towards the kickoff and returns how
+// many hours before it selection first becomes ready (168 = already ready a
+// week out; 48 = only via the fallback).
+function firstReadyHoursBefore(
+  roundFixtures: RoundFixture[],
+  kickoff: Date,
+): number | null {
+  for (let hours = 168; hours >= 0; hours -= 1) {
+    const now = new Date(kickoff.getTime() - hours * HOUR);
+    if (
+      isRoundReadyForSelection({
+        roundFixtures,
+        nextRoundFirstKickoff: kickoff,
+        now,
+      })
+    )
+      return hours;
+  }
+  return null;
+}
+
+describe("isRoundReadyForSelection golden timings", () => {
+  it("pins the fallback window at 48 h", () => {
+    expect(SELECTION_FALLBACK_MS).toBe(172_800_000);
+    expect(SELECTION_FALLBACK_MS / HOUR).toBe(48);
+  });
+
+  it("a finished round is ready a week out", () => {
+    expect(firstReadyHoursBefore(weekendRound("completed"), nextSaturday)).toBe(
+      168,
+    );
+  });
+
+  it("a postponed straggler doesn't hold it back", () => {
+    expect(firstReadyHoursBefore(weekendRound("postponed"), nextSaturday)).toBe(
+      168,
+    );
+  });
+
+  it("a fixture rearranged past the next round's start doesn't hold it back", () => {
+    expect(
+      firstReadyHoursBefore(
+        [
+          fixture("2026-12-05T15:00:00Z", "completed"),
+          fixture("2027-01-20T19:30:00Z", "scheduled"),
+        ],
+        nextSaturday,
+      ),
+    ).toBe(168);
+  });
+
+  it("a stuck (awarded) fixture is overtaken exactly 48 h out", () => {
+    expect(firstReadyHoursBefore(weekendRound("scheduled"), nextSaturday)).toBe(
+      48,
+    );
   });
 });

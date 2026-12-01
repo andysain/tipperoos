@@ -1,3 +1,10 @@
+export const SELECTION_FALLBACK_MS = 48 * 60 * 60 * 1000;
+
+export interface RoundFixture {
+  status: string;
+  kickoffTime: Date;
+}
+
 /**
  * When round N+1's Tipped Matches may be selected (issue #232, ADR 0014
  * D5, amending ADR 0006 "When selection runs"). Pure: the caller supplies
@@ -16,13 +23,6 @@
  * past and fire the fallback before round N is even played. Null (nothing
  * pickable, or end of season) is never ready.
  */
-export const SELECTION_FALLBACK_MS = 48 * 60 * 60 * 1000;
-
-export interface RoundFixture {
-  status: string;
-  kickoffTime: Date;
-}
-
 export function isRoundReadyForSelection({
   roundFixtures,
   nextRoundFirstKickoff,
