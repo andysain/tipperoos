@@ -9,6 +9,8 @@ export interface FootballDataStandingsTable {
   readonly position: number;
   readonly team: { readonly id: number };
   readonly playedGames: number;
+  readonly points: number;
+  readonly goalDifference: number;
 }
 
 export interface FootballDataStandingsGroup {
@@ -25,6 +27,8 @@ export interface TeamStandingRow {
   readonly season_id: string;
   readonly position: number;
   readonly played: number;
+  readonly points: number;
+  readonly goal_difference: number;
   readonly updated_at: string;
 }
 
@@ -69,6 +73,8 @@ export function mapStandingsToRows(
       season_id: seasonId,
       position: entry.position,
       played: entry.playedGames,
+      points: entry.points,
+      goal_difference: entry.goalDifference,
       updated_at: updatedAt,
     });
   }

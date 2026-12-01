@@ -89,7 +89,7 @@ How each choice was made:
 ### D4 — Every input comes from our own database
 
 - **League table:** `team_standings`, extended with `points` and `goal_difference` from the provider's standings. Point deductions therefore come through without being modelled. Positions after the simulation break ties on current goal difference.
-  - **Consistency gate:** selection only runs when Σ `played` across `team_standings` equals 2 × this season's completed matches. Otherwise it returns 0 and tries again next cycle, 30 minutes later.
+  - **Consistency gate:** selection only runs when Σ `played` across `team_standings` is at least 2 × this season's completed matches. "At least", not "equals" (#233): a table that is ahead is never stale, and an awarded match or a missed result would otherwise leave it ahead and fail the gate for the rest of the season. Otherwise it returns 0 and tries again next cycle, 30 minutes later.
   - **Missing gate:** if the gate still fails within 48 hours of the round's first kickoff, selection runs on the standings as they are.
 - **Remaining fixtures:** this season's `matches` that aren't completed. Postponed fixtures count as still to be played.
 - **Elo:** recalculated at selection time, oldest result first.
