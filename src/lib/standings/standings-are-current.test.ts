@@ -28,4 +28,23 @@ describe("standingsAreCurrent", () => {
   it("is not current for an empty table once a result is completed", () => {
     expect(standingsAreCurrent([], 1)).toBe(false);
   });
+
+  // Boundary sweep, the same shape as voided.test.ts: over completed counts
+  // 0..20, a table whose games played sum to N is current for exactly
+  // floor(N / 2) + 1 of them -- every count up to and including N / 2.
+  function currentCompletedCounts(playedTotal: number): number {
+    const rows = [{ played: playedTotal }];
+    return Array.from({ length: 21 }, (_, count) => count).filter((count) =>
+      standingsAreCurrent(rows, count),
+    ).length;
+  }
+
+  it("is current for every completed count up to half the games played, and none above", () => {
+    expect(currentCompletedCounts(0)).toBe(1);
+    expect(currentCompletedCounts(2)).toBe(2);
+    expect(currentCompletedCounts(9)).toBe(5);
+    expect(currentCompletedCounts(10)).toBe(6);
+    expect(currentCompletedCounts(38)).toBe(20);
+    expect(currentCompletedCounts(40)).toBe(21);
+  });
 });
