@@ -9,6 +9,7 @@ import {
   type ClubPlayedCount,
   type RankSource,
 } from "@/lib/match-selection/rules";
+import { isMatchLocked } from "@/lib/competitions/scope";
 import { isGameweekScoringComplete, toScoringSlot } from "./completion";
 
 /**
@@ -175,11 +176,19 @@ async function selectForCompetition(
     .eq("matchday", nextNumber);
   if (fixturesError) throw fixturesError;
 
-  // D8: end of season (or matchday not yet synced) -- clean no-op, not a
-  // failure, unlike #89's GW1 seeding where an empty pool is an error.
-  if (!fixtureRows || fixtureRows.length === 0) return false;
+  // Issue #231 / ADR 0014 D6: only fixtures that can still be picked are
+  // candidates, for both slots -- not played, not postponed, not locked.
+  const pickable = ((fixtureRows ?? []) as MatchRow[]).filter(
+    (m) =>
+      m.status === "scheduled" && !isMatchLocked(new Date(m.kickoff_time), now),
+  );
 
-  const fixtures: SelectionFixture[] = (fixtureRows as MatchRow[]).map((m) => ({
+  // D8: end of season, matchday not yet synced, or nothing left pickable --
+  // clean no-op, not a failure, unlike #89's GW1 seeding where an empty pool
+  // is an error.
+  if (pickable.length === 0) return false;
+
+  const fixtures: SelectionFixture[] = pickable.map((m) => ({
     id: m.id,
     teamAId: m.team_a_id,
     teamBId: m.team_b_id,

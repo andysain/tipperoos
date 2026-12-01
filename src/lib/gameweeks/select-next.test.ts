@@ -69,6 +69,10 @@ function fakeSupabase(seed: {
 
 const COMPETITION = { id: "c1", created_at: "2026-01-01T00:00:00Z" };
 
+// Before match()'s default kickoff, so the next round's fixtures are still
+// pickable (issue #231 filters out kicked-off and locked fixtures).
+const BEFORE_GW2_KICKOFFS = new Date("2026-08-20T00:00:00Z");
+
 function gameweek(overrides: Partial<Row> = {}): Row {
   return {
     id: `gw-${overrides.number ?? 1}`,
@@ -139,6 +143,7 @@ describe("selectNextGameweekSlots", () => {
 
     const selected = await selectNextGameweekSlots(client, {
       competitionIds: ["c1"],
+      now: BEFORE_GW2_KICKOFFS,
       random: () => 0,
     });
 
@@ -305,7 +310,10 @@ describe("selectNextGameweekSlots", () => {
       teams: [...TEAMS, { id: "team-fresh", previous_season_position: 2 }],
     });
 
-    await selectNextGameweekSlots(client, { random: () => 0 });
+    await selectNextGameweekSlots(client, {
+      now: BEFORE_GW2_KICKOFFS,
+      random: () => 0,
+    });
 
     const gw2 = tables.gameweeks.find((g) => g.number === 2);
     // m3 averages 2.5 (positions 3 and 2) against m4's 10 (5 and 15).
@@ -344,7 +352,11 @@ describe("selectNextGameweekSlots candidate pool (issue #231)", () => {
   }
 
   const top = (overrides: Partial<Row>) =>
-    match("top", { kickoff_time: FUTURE, provider_match_id: "100", ...overrides });
+    match("top", {
+      kickoff_time: FUTURE,
+      provider_match_id: "100",
+      ...overrides,
+    });
   const next = () =>
     match("next", { kickoff_time: FUTURE, provider_match_id: "101" });
   const other = () =>
