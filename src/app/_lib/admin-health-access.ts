@@ -53,7 +53,7 @@ export interface HealthSignal {
 const SYNC_GUIDANCE =
   "Runs automatically every ~15 min on match days. A long gap is a development-team check.";
 const SELECTION_GUIDANCE =
-  "Selected automatically on the next sync — blocked only if the sync itself is failing.";
+  "Selected automatically once the current round's games are all played, or 48 hours before the next round starts — blocked only if the sync itself is failing.";
 const LOCKOUT_GUIDANCE = "Lockouts clear on their own after 15 minutes.";
 
 export interface AdminHealth {

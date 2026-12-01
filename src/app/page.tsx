@@ -23,6 +23,7 @@ import {
 } from "@/lib/table-predictions/rules";
 import { deriveTablePredictionStripState } from "@/lib/table-predictions/strip-state";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { awaitsNextGameweek } from "@/components/pick-board/awaiting-next";
 import { GameweekHeader } from "@/components/pick-board/GameweekHeader";
 import { SummarySection } from "@/components/pick-board/SummarySection";
 import { PickBoardSlotCard } from "@/components/pick-board/PickBoardSlotCard";
@@ -218,6 +219,7 @@ export default async function PickBoardPage() {
             filedOpenSlots={filedOpenSlots}
             openSlots={openSlots}
             missedSlots={missedSlots}
+            awaitingNextGameweek={awaitsNextGameweek(gameweek)}
           />
           <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:items-start md:gap-4">
             {gameweek.slots.map((slot, index) => (

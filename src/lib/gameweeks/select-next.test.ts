@@ -133,8 +133,8 @@ describe("selectNextGameweekSlots", () => {
         }),
       ],
       matches: [
-        match("m1", { status: "completed" }),
-        match("m2", { status: "completed" }),
+        match("m1", { status: "completed", matchday: 1 }),
+        match("m2", { status: "completed", matchday: 1 }),
         match("m3", { matchday: 2 }),
         match("m4", { matchday: 2 }),
       ],
@@ -156,7 +156,7 @@ describe("selectNextGameweekSlots", () => {
     ).toBe(false);
   });
 
-  it("no-ops when the competition's latest gameweek isn't scoring-complete yet", async () => {
+  it("selects and writes gameweek 2 once round 1 is complete", async () => {
     const { client, tables } = fakeSupabase({
       competitions: [COMPETITION],
       gameweeks: [
@@ -167,28 +167,8 @@ describe("selectNextGameweekSlots", () => {
         }),
       ],
       matches: [
-        match("m1", { status: "completed" }),
-        match("m2", { status: "scheduled" }),
-      ],
-    });
-
-    expect(await selectNextGameweekSlots(client)).toBe(0);
-    expect(tables.gameweeks.length).toBe(1);
-  });
-
-  it("selects and writes gameweek 2 once gameweek 1 is scoring-complete", async () => {
-    const { client, tables } = fakeSupabase({
-      competitions: [COMPETITION],
-      gameweeks: [
-        gameweek({
-          number: 1,
-          match_1_id: "m1",
-          match_2_id: "m2",
-        }),
-      ],
-      matches: [
-        match("m1", { status: "completed" }),
-        match("m2", { status: "completed" }),
+        match("m1", { status: "completed", matchday: 1 }),
+        match("m2", { status: "completed", matchday: 1 }),
         // Gameweek 2's fixture pool.
         match("m3", { matchday: 2, kickoff_time: "2026-08-29T15:00:00Z" }),
         match("m4", { matchday: 2, kickoff_time: "2026-08-29T17:30:00Z" }),
@@ -223,8 +203,8 @@ describe("selectNextGameweekSlots", () => {
         }),
       ],
       matches: [
-        match("m1", { status: "completed" }),
-        match("m2", { status: "completed" }),
+        match("m1", { status: "completed", matchday: 1 }),
+        match("m2", { status: "completed", matchday: 1 }),
         match("m3", { matchday: 2 }),
         match("m4", { matchday: 2 }),
       ],
@@ -253,8 +233,8 @@ describe("selectNextGameweekSlots", () => {
         }),
       ],
       matches: [
-        match("m1", { status: "completed" }),
-        match("m2", { status: "completed" }),
+        match("m1", { status: "completed", matchday: 1 }),
+        match("m2", { status: "completed", matchday: 1 }),
         match("m3", { matchday: 2 }),
       ],
       teams: TEAMS,
@@ -294,8 +274,8 @@ describe("selectNextGameweekSlots", () => {
       competitions: [COMPETITION],
       gameweeks: [gameweek({ number: 1, match_1_id: "m1", match_2_id: "m2" })],
       matches: [
-        match("m1", { status: "completed" }),
-        match("m2", { status: "completed" }),
+        match("m1", { status: "completed", matchday: 1 }),
+        match("m2", { status: "completed", matchday: 1 }),
         match("m3", {
           matchday: 2,
           team_a_id: "team-m1-a", // reuses previous Match 1's club
@@ -438,5 +418,104 @@ describe("LIVE_STANDINGS_STALE_MS", () => {
   // literal because a second reader now shares it (issue #214).
   it("is 48 hours", () => {
     expect(LIVE_STANDINGS_STALE_MS).toBe(172800000);
+  });
+});
+
+// Issue #232 / ADR 0014 D5: round N+1 is selected once all of round N is
+// done (fixtures kicking off before round N+1's first kickoff), or 48h
+// before that first kickoff -- not as soon as round N's Tipped Matches end.
+describe("selectNextGameweekSlots end-of-round timing (issue #232)", () => {
+  const GW2_KICKOFF = "2026-08-29T11:30:00Z";
+
+  function seed(round1: Row[], gw2: Row[] = []) {
+    return fakeSupabase({
+      competitions: [COMPETITION],
+      gameweeks: [gameweek({ number: 1, match_1_id: "m1", match_2_id: "m2" })],
+      matches: [
+        match("m1", {
+          status: "completed",
+          matchday: 1,
+          kickoff_time: "2026-08-22T11:30:00Z",
+        }),
+        match("m2", {
+          status: "completed",
+          matchday: 1,
+          kickoff_time: "2026-08-22T14:00:00Z",
+        }),
+        ...round1,
+        match("m3", { matchday: 2, kickoff_time: GW2_KICKOFF }),
+        match("m4", { matchday: 2, kickoff_time: "2026-08-29T14:00:00Z" }),
+        ...gw2,
+      ],
+      teams: TEAMS,
+    });
+  }
+  const mondayNight = (status: string) =>
+    match("mon", {
+      matchday: 1,
+      status,
+      kickoff_time: "2026-08-24T19:00:00Z",
+    });
+
+  it("waits while a non-tipped round-1 fixture is unplayed, even with both Tipped Matches done", async () => {
+    const { client, tables } = seed([mondayNight("scheduled")]);
+    const selected = await selectNextGameweekSlots(client, {
+      now: new Date("2026-08-24T18:00:00Z"),
+      random: () => 0,
+    });
+    expect(selected).toBe(0);
+    expect(tables.gameweeks.length).toBe(1);
+  });
+
+  it("selects once the round's last result is in, and never re-rolls it", async () => {
+    const { client, tables } = seed([mondayNight("completed")]);
+    const now = new Date("2026-08-24T21:30:00Z");
+    expect(
+      await selectNextGameweekSlots(client, { now, random: () => 0 }),
+    ).toBe(1);
+    const first = { ...tables.gameweeks.find((g) => g.number === 2) };
+    expect(
+      await selectNextGameweekSlots(client, { now, random: () => 0.99 }),
+    ).toBe(0);
+    expect(tables.gameweeks.find((g) => g.number === 2)).toEqual(first);
+  });
+
+  it("falls back 48 hours before round 2's first kickoff when round 1 can't finish", async () => {
+    const { client } = seed([mondayNight("scheduled")]);
+    const fallback = new Date(
+      new Date(GW2_KICKOFF).getTime() - 48 * 60 * 60 * 1000,
+    );
+    expect(
+      await selectNextGameweekSlots(client, {
+        now: new Date(fallback.getTime() - 60_000),
+      }),
+    ).toBe(0);
+    expect(
+      await selectNextGameweekSlots(client, { now: fallback, random: () => 0 }),
+    ).toBe(1);
+  });
+
+  it("a brought-forward round-2 fixture already played doesn't drag the first kickoff into the past (D1)", async () => {
+    const { client, tables } = seed(
+      [mondayNight("scheduled")],
+      [
+        match("early-done", {
+          matchday: 2,
+          status: "completed",
+          kickoff_time: "2026-08-20T19:00:00Z",
+        }),
+        match("early-live", {
+          matchday: 2,
+          status: "scheduled", // IN_PLAY maps to scheduled
+          kickoff_time: "2026-08-24T17:30:00Z",
+        }),
+      ],
+    );
+    const selected = await selectNextGameweekSlots(client, {
+      now: new Date("2026-08-24T18:00:00Z"),
+      random: () => 0,
+    });
+    expect(selected).toBe(0);
+    expect(tables.gameweeks.length).toBe(1);
   });
 });

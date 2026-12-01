@@ -16,7 +16,8 @@
 //      of competition (the engine's match-level void contract, #21 D4), and
 //      `scoresForCompetition` never leaks one competition's data into another
 //   5. disposeSimulationWorld leaves every synthetic table at its pre-run count
-//   6. (issue #92) once both competitions' gameweek 1s are scoring-complete,
+//   6. (issue #92, #232) nothing is selected while round 1 still has an
+//      unplayed fixture; once the whole round is complete,
 //      selectNextGameweekSlots writes gameweek 2 for each from a real
 //      matchday-2 fixture pool, scoped to just these two competitions via
 //      `competitionIds` (never touching any other competition on shared
@@ -56,11 +57,7 @@ import {
   LibGameweekSimulationDriver,
   type GameweekSimulationDriver,
 } from "./driver";
-import {
-  reportLeaderboard,
-  reportMatch,
-  type Names,
-} from "./report";
+import { reportLeaderboard, reportMatch, type Names } from "./report";
 
 type PickTuple = { playerId: string; home: number; away: number };
 
@@ -447,8 +444,8 @@ describe("scripted gameweek-simulation test (#22)", () => {
         names,
       );
 
-      // --- selection runner (issue #92): complete-gameweek -> selection ->
-      // repeat-invocation ---
+      // --- selection runner (issue #92, #232): round incomplete -> round
+      // complete -> selection -> repeat-invocation ---
       //
       // Both gameweek 1s are already scoring-complete at this point: comp A's
       // (match one completed, match two completed-and-voided -- voided counts
@@ -473,6 +470,29 @@ describe("scripted gameweek-simulation test (#22)", () => {
           nextGwKickoff.getTime() + 60 * 60 * 1000,
         ).toISOString(),
       });
+
+      // Issue #232: both gameweek 1s are scoring-complete, but round 1 still
+      // has an unplayed (non-tipped) fixture, so nothing is selected yet --
+      // selection waits for the end of the round, not the Tipped Matches.
+      const roundOneStraggler = await insertNextGameweekFixture(
+        supabase,
+        world,
+        {
+          providerMatchId: `sim-m5-${world.seasonId}`,
+          matchday: 1,
+          kickoffTime: new Date().toISOString(),
+        },
+      );
+      const selectedEarly = await selectNextGameweekSlots(supabase, {
+        now: selectionNow,
+        random: () => 0,
+        competitionIds: [world.competitionAId, world.competitionBId],
+      });
+      expect(
+        selectedEarly,
+        "nothing is selected while a round-1 fixture is unplayed",
+      ).toBe(0);
+      await setMatchStatus(supabase, roundOneStraggler, "completed");
 
       const selected = await selectNextGameweekSlots(supabase, {
         now: selectionNow,
