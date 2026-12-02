@@ -9,13 +9,19 @@ import type { Prize } from "./simulate";
 
 export const MAX_REASON_LENGTH = 56;
 const STORY_MINIMUM = 1.5; // below this much prize interest, there is no race story
-const LAST_SINGLE_CLUB_FREE_GAMEWEEK = 8; // too early for one club's title or top-four talk
+const LAST_SINGLE_CLUB_FREE_GAMEWEEK = 8; // too early for top-four talk (relegation has no gate)
+const LAST_TITLE_FREE_GAMEWEEK = 12; // too early for any title talk, a third of the season (#246 D8)
 const GAMES_LEFT_FROM = 10;
+// Two clubs within RACE_WINDOW places of a line and RACE_MAX_GAP points
+// (one win) of each other are racing over it, even when the model's
+// contest says they aren't racing each other (#246 D1).
+const RACE_WINDOW = 2;
+const RACE_MAX_GAP = 3;
 const STORY_ORDER: readonly Prize[] = ["title", "relegation", "topFour"];
 
 export interface ReasonClub {
   teamId: string;
-  name: string; // teams.name (#235 log D6)
+  name: string; // teams.display_name, the short club name (#246 D9)
   position: number;
   points: number;
   gamesLeft: number; // remaining fixtures, this one included
@@ -52,7 +58,7 @@ function apart(a: number, b: number): string {
 
 function left(club: ReasonClub): string {
   return club.gamesLeft <= GAMES_LEFT_FROM
-    ? `, ${club.gamesLeft} games left`
+    ? `, ${club.gamesLeft} game${club.gamesLeft === 1 ? "" : "s"} left`
     : "";
 }
 
@@ -78,6 +84,12 @@ function story(input: ReasonInput): string {
       `reasonLine: fixture ${homeId} v ${awayId} is not in the table`,
     );
   const plain = positionsAndGap(h, a);
+  // `line` is the last position on the good side: 4 for the top four, 17 for safety.
+  const racingOver = (line: number) =>
+    [h, a].every(
+      (c) =>
+        c.position > line - RACE_WINDOW && c.position <= line + RACE_WINDOW,
+    ) && Math.abs(h.points - a.points) <= RACE_MAX_GAP;
 
   // The prize with the most interest carries the story (headline.py VALUE order breaks a tie).
   const z = STORY_ORDER.reduce((best, p) =>
@@ -88,7 +100,9 @@ function story(input: ReasonInput): string {
       const climb = (c: ReasonClub) =>
         c.position - (c.previousPosition ?? PROMOTED_CLUB_SENTINEL_POSITION);
       const c = climb(a) < climb(h) ? a : h;
-      return `${c.name} ${ordinal(c.position)}, ${c.previousPosition === null ? "promoted" : `${ordinal(c.previousPosition)} last season`}`;
+      // Only a club that actually climbed has this story (#246 D6).
+      if (climb(c) >= 0) return plain;
+      return `${c.name} ${ordinal(c.position)}, ${c.previousPosition === null ? "newly promoted" : `up from ${ordinal(c.previousPosition)} last season`}`;
     }
     return plain;
   }
@@ -96,9 +110,9 @@ function story(input: ReasonInput): string {
   const early = gameweek <= LAST_SINGLE_CLUB_FREE_GAMEWEEK;
 
   if (z === "title") {
+    if (gameweek <= LAST_TITLE_FREE_GAMEWEEK) return plain;
     if (racing || (h.position <= 3 && a.position <= 3))
       return `Title six-pointer: ${plain}`;
-    if (early) return plain;
     const leader = atPosition(1);
     // "X must win or the leader are champions": anything but a win leaves X
     // short, X can still get there with a win, and nobody else can.
@@ -131,8 +145,20 @@ function story(input: ReasonInput): string {
   if (z === "topFour") {
     if (racing) return `Top-four six-pointer: ${plain}`;
     if (early) return plain;
+    if (racingOver(4)) return `Top-four race: ${plain}`;
+    // The club the top four is in doubt for (#246 D7): the one outside it;
+    // if both are inside, the lower; if both are outside, the nearer.
+    const outside = [h, a].filter((c) => c.position > 4);
     const club =
-      Math.abs(a.position - 4.5) < Math.abs(h.position - 4.5) ? a : h;
+      outside.length === 1
+        ? outside[0]
+        : outside.length === 0
+          ? a.position > h.position
+            ? a
+            : h
+          : Math.abs(a.position - 4.5) < Math.abs(h.position - 4.5)
+            ? a
+            : h;
     if (club.position <= 4) {
       const gap = club.points - atPosition(5).points;
       return `${club.name} ${ordinal(club.position)}, ${gap === 0 ? "level with 5th" : `${pts(gap)} above 5th`}`;
@@ -142,10 +168,11 @@ function story(input: ReasonInput): string {
   }
 
   if (racing) return `Relegation six-pointer: ${plain}`;
+  const n = table.length;
+  if (racingOver(n - 3)) return `Relegation battle: ${plain}`;
   // The club nearest the drop line carries the story.
   const club =
     Math.abs(a.position - 17.5) < Math.abs(h.position - 17.5) ? a : h;
-  const n = table.length;
   if (club.position > n - 3) {
     const gap = atPosition(n - 3).points - club.points;
     return gap === 0
