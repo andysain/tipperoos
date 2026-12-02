@@ -23,6 +23,8 @@ import { T, TX, MICRO_LABEL, INSET, FOCUS } from "@/components/ui/tokens";
 import { isLockedWithoutPick, resolveCardStateAt } from "./card-state";
 import { PickSaveError, type PickSaveFailureKind } from "./pick-save-error";
 import { useNow } from "./use-now";
+import { HeadlineWhyDisclosure } from "@/components/headline/HeadlineWhyDisclosure";
+import type { HeadlineWhy } from "@/app/_lib/headline-why";
 
 export interface TippedMatchTeam {
   name: string;
@@ -89,6 +91,9 @@ export interface TippedMatchCardProps {
    * PickSaveError so the card can say what actually went wrong.
    */
   onSave: (homeScore: number, awayScore: number) => Promise<void>;
+  /** The Headline's reason and runners-up (issue #237); null otherwise.
+   *  Shown until the card finishes -- the reveal keeps it after that. */
+  why?: HeadlineWhy | null;
 }
 
 const provenanceLabel: Record<TippedMatchProvenance, string> = {
@@ -340,7 +345,9 @@ function CardHeader({
   scores,
   settle,
   note,
+  why,
 }: {
+  why?: HeadlineWhy | null;
   home: TippedMatchTeam;
   away: TippedMatchTeam;
   homeFill: string;
@@ -416,6 +423,12 @@ function CardHeader({
           <TeamRow team={away} fill={awayFill} />
         </div>
       )}
+      {why ? (
+        <HeadlineWhyDisclosure
+          why={why}
+          headlineLabel={`${home.name} v ${away.name}`}
+        />
+      ) : null}
     </CardShellHeader>
   );
 }
@@ -608,6 +621,7 @@ export function TippedMatchCard({
   provenance,
   state,
   onSave,
+  why = null,
 }: TippedMatchCardProps) {
   const [homeSelected, setHomeSelected] = useState<number | null>(null);
   const [awaySelected, setAwaySelected] = useState<number | null>(null);
@@ -799,6 +813,7 @@ export function TippedMatchCard({
         scores={scores}
         settle={justFiled !== null && view.kind === "filed" && !editingFiled}
         note={note}
+        why={view.kind === "finished" ? null : why}
       />
       <CardShellSeam segments={[{ fill: homeFill }, { fill: awayFill }]} />
 

@@ -2,6 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMatchLocked } from "@/lib/competitions/scope";
 import { orderBoardSlots } from "@/lib/pick-board/order-slots";
+import {
+  buildHeadlineWhy,
+  contenderIds,
+  type HeadlineWhy,
+} from "./headline-why";
 
 // DB-fetching glue for the Pick Board route (issue #90) -- deliberately
 // outside src/lib/** (same rationale as gameweek-access.ts and
@@ -50,6 +55,9 @@ export type PickBoardSlot =
       voided: boolean;
       ownPick: { homeScore: number; awayScore: number } | null;
       points: number | null;
+      /** Why the Headline was chosen (ADR 0014 D9, issue #237); null on
+       * the random slot, and on any gameweek selected without a reason. */
+      why: HeadlineWhy | null;
     };
 
 export interface PickBoardGameweek {
@@ -67,6 +75,8 @@ interface GameweekRow {
   match_2_id: string | null;
   match_1_voided_at: string | null;
   match_2_voided_at: string | null;
+  match_1_reason?: string | null;
+  match_1_selection?: unknown;
 }
 
 interface MatchRow {
@@ -80,10 +90,8 @@ interface MatchRow {
 }
 
 /**
- * A gameweek's two Tipped Match slot columns, for a specific competition +
- * season + number -- shared by loadPickBoardGameweek (the current
- * gameweek) and loadLastWeekSummary (the previous one), so the fetch
- * itself can't drift between the two callers.
+ * A gameweek's two Tipped Match slot columns, plus the Headline's reason
+ * line, for a specific competition + season + number.
  */
 async function loadGameweekSlotRow(
   supabase: SupabaseClient,
@@ -93,7 +101,9 @@ async function loadGameweekSlotRow(
 ): Promise<GameweekRow | null> {
   const { data: gwRow, error } = await supabase
     .from("gameweeks")
-    .select("id, match_1_id, match_2_id, match_1_voided_at, match_2_voided_at")
+    .select(
+      "id, match_1_id, match_2_id, match_1_voided_at, match_2_voided_at, match_1_reason, match_1_selection",
+    )
     .eq("season_id", seasonId)
     .eq("competition_id", competitionId)
     .eq("number", gameweekNumber)
@@ -196,14 +206,23 @@ export async function loadPickBoardGameweek(
     (id): id is string => id !== null,
   );
 
+  // The Headline's runners-up ride along in the same matches query (and
+  // their team names in the same teams query), so "why this match" adds no
+  // round trip (PERFORMANCE_TESTING_STANDARD). Picks and scores stay scoped
+  // to the tipped matches alone.
+  const runnerUpIds = gwRow.match_1_reason
+    ? contenderIds(gwRow.match_1_selection)
+    : [];
+  const fetchIds = Array.from(new Set([...matchIds, ...runnerUpIds]));
+
   const [matchesResult, picksResult, scoresResult] = await Promise.all([
-    matchIds.length > 0
+    fetchIds.length > 0
       ? supabase
           .from("matches")
           .select(
             "id, team_a_id, team_b_id, kickoff_time, status, team_a_score, team_b_score",
           )
-          .in("id", matchIds)
+          .in("id", fetchIds)
       : Promise.resolve({ data: [] as MatchRow[], error: null }),
     // Own picks only -- scoped by player_id AND match_id, never a bare
     // match_id filter (AGENTS.md).
@@ -256,6 +275,7 @@ export async function loadPickBoardGameweek(
     matchId: string | null,
     voidedAt: string | null,
     provenance: PickBoardProvenance,
+    why: HeadlineWhy | null,
   ): PickBoardSlot {
     if (matchId === null) return { kind: "skipped" };
     const match = matchById.get(matchId);
@@ -288,6 +308,7 @@ export async function loadPickBoardGameweek(
         ? { homeScore: pick.pred_home_score, awayScore: pick.pred_away_score }
         : null,
       points: pointsByMatchId.get(matchId) ?? null,
+      why,
     };
   }
 
@@ -295,11 +316,23 @@ export async function loadPickBoardGameweek(
     gwRow.match_1_id,
     gwRow.match_1_voided_at,
     "top_matchup",
+    buildHeadlineWhy(
+      gwRow.match_1_reason ?? null,
+      gwRow.match_1_selection,
+      (id) => {
+        const m = matchById.get(id);
+        const home = m && teamsById.get(m.team_a_id)?.name;
+        const away = m && teamsById.get(m.team_b_id)?.name;
+        return home && away ? `${home} v ${away}` : null;
+      },
+      gwRow.match_2_id,
+    ),
   );
   const slot2 = buildSlot(
     gwRow.match_2_id,
     gwRow.match_2_voided_at,
     "random_pick",
+    null,
   );
 
   const openKickoffs = [slot1, slot2]

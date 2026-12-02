@@ -13,6 +13,7 @@ import { matchBadgeColors } from "@/lib/teams/kit-colors";
 import { clusterPicks, isWrongWayRound } from "@/lib/gameweeks/cluster-picks";
 import { formatKickoffInTimeZone } from "@/lib/dates/kickoff-format";
 import type { RevealMatch } from "@/app/_lib/gameweek-reveal-access";
+import { HeadlineWhyDisclosure } from "@/components/headline/HeadlineWhyDisclosure";
 
 /**
  * One tipped match, with everyone's picks.
@@ -80,6 +81,15 @@ export function RevealCard({
             score={match.awayScore}
           />
         </div>
+        {/* Open by default: the reveal is where the week's story is read,
+            in every state including called off (issue #237 D2). */}
+        {match.why ? (
+          <HeadlineWhyDisclosure
+            why={match.why}
+            headlineLabel={`${match.home.name} v ${match.away.name}`}
+            defaultOpen
+          />
+        ) : null}
       </CardShellHeader>
       <CardShellSeam
         segments={[{ fill: badges.home }, { fill: badges.away }]}

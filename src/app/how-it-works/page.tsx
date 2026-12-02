@@ -6,6 +6,7 @@ import {
   TABLE_BANDS,
 } from "@/lib/scoring/predict-table";
 import { NO_PICK_POINTS, WRONG_WAY_ROUND_POINTS } from "@/lib/scoring/match";
+import { SIMULATIONS } from "@/lib/match-selection/simulate";
 import { getMatchBreakdown } from "@/components/scoring/match-breakdown";
 import {
   TableScoringTable,
@@ -57,7 +58,7 @@ export default async function HowItWorksPage() {
         <h2 className={`${T.h2} font-bold ${TX.base}`}>Your week</h2>
         <p>
           You get two Tipped Matches each gameweek. The app chooses them for
-          you: one is the top matchup and one is a random pick.
+          you: one is the Headline and one is picked at random.
         </p>
         <p>
           Choose a full scoreline for each match. Your pick closes five minutes
@@ -65,18 +66,41 @@ export default async function HowItWorksPage() {
         </p>
       </section>
 
+      <section id="headline" className="flex scroll-mt-4 flex-col gap-3">
+        <h2 className={`${T.h2} font-bold ${TX.base}`}>
+          How the Headline is picked
+        </h2>
+        <p>
+          The Headline is the week&apos;s biggest game: the one with the most
+          riding on it, where both teams have a real chance.
+        </p>
+        <p>
+          Before each gameweek, the app plays out the rest of the season{" "}
+          {SIMULATIONS.toLocaleString("en-AU")} times from the current table. It
+          looks at how much each game could change the title race, the fight for
+          the top four and the battle to stay up, and how evenly matched the two
+          teams are. The game that comes out on top is the Headline. Clubs that
+          were in a recent Headline count a little less, so the same teams
+          don&apos;t come up every week.
+        </p>
+        <p>
+          Tap the line under the teams on the Headline card to see why it was
+          picked and how close the next games came.
+        </p>
+      </section>
+
       <section
         id="how-your-pick-scores"
         className="flex scroll-mt-4 flex-col gap-3"
       >
-        <h2 className={`${T.h2} font-bold ${TX.base}`}>
-          How your pick scores
-        </h2>
+        <h2 className={`${T.h2} font-bold ${TX.base}`}>How your pick scores</h2>
         <p>
           Points can come from the result, the goal difference, and each
           team&apos;s score. They all stack when they match.
         </p>
-        <h3 className={`${T.body} font-bold ${TX.base}`}>Weekly points ladder</h3>
+        <h3 className={`${T.body} font-bold ${TX.base}`}>
+          Weekly points ladder
+        </h3>
         <WeeklyScoringTable />
         <ExampleRows />
         <p>
@@ -161,8 +185,12 @@ export default async function HowItWorksPage() {
           Predict the Table scoring ladder
         </h3>
         <TableScoringTable />
-        <div className={`rounded-btn bg-white p-3 ${T.dense} ${TX.muted} shadow-card`}>
-          <p className={`font-bold ${TX.base}`}>The {TABLE_BANDS.length} Bands</p>
+        <div
+          className={`rounded-btn bg-white p-3 ${T.dense} ${TX.muted} shadow-card`}
+        >
+          <p className={`font-bold ${TX.base}`}>
+            The {TABLE_BANDS.length} Bands
+          </p>
           <p>{TABLE_BANDS.map((band) => band.name).join(" · ")}</p>
         </div>
         <p>These points stay separate from your weekly points.</p>

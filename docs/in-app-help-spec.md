@@ -93,11 +93,12 @@ New authenticated route `/how-it-works`, wrapped by `AppShell` like every other 
 **Sections, in the order a player's questions actually arrive:**
 
 1. **Your week** — two matches, chosen automatically, why those two, and when picks close. Derive from `CLAUDE.md` → _Core weekly mechanic_ and `docs/adr/0006`.
-2. **How your pick scores** — the ladder, shown as worked examples rather than a formula. Derive from `CLAUDE.md` → _Scoring_.
-3. **Wrong Way Round** — its own section. Nobody guesses this rule.
-4. **If you don't pick** — no points, never auto-filled, and what the leaderboard's points-per-gameweek-played column is for. Derive from `CLAUDE.md` → _Scoring_ and `docs/adr/0009`.
-5. **Predict the Table** — the eight Bands, the three components, and what makes a Bold Call bold. Derive from `CLAUDE.md` → _Season-long feature: Predict the Table_ and `docs/adr/0010`/`docs/adr/0011`.
-6. **Who wins** — the season winner is always a person; bots play for fun; the Median Bot is a benchmark line to beat. Derive from `CLAUDE.md` → _Identity and auth_.
+2. **How the Headline is picked** (`#headline`, linked from the Headline card's reason row) — stakes and closeness, the season played out from the live table, the soft rotation penalty. Derive from `docs/adr/0014`; the simulation count is read from code. Added in issue #237.
+3. **How your pick scores** — the ladder, shown as worked examples rather than a formula. Derive from `CLAUDE.md` → _Scoring_.
+4. **Wrong Way Round** — its own section. Nobody guesses this rule.
+5. **If you don't pick** — no points, never auto-filled, and what the leaderboard's points-per-gameweek-played column is for. Derive from `CLAUDE.md` → _Scoring_ and `docs/adr/0009`.
+6. **Predict the Table** — the eight Bands, the three components, and what makes a Bold Call bold. Derive from `CLAUDE.md` → _Season-long feature: Predict the Table_ and `docs/adr/0010`/`docs/adr/0011`.
+7. **Who wins** — the season winner is always a person; bots play for fun; the Median Bot is a benchmark line to beat. Derive from `CLAUDE.md` → _Identity and auth_.
 
 ---
 
