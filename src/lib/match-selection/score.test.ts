@@ -197,6 +197,7 @@ describe("formFromResults", () => {
     expect(f.winRun).toBe(2);
     expect(f.lossRun).toBe(0);
     expect(f.points5).toBe(10);
+    expect(f.games5).toBe(5);
   });
 
   it("a club on a losing run, with fewer than 5 games", () => {
@@ -204,6 +205,7 @@ describe("formFromResults", () => {
     expect(f.winRun).toBe(0);
     expect(f.lossRun).toBe(2);
     expect(f.points5).toBe(3);
+    expect(f.games5).toBe(3);
   });
 });
 
@@ -214,10 +216,11 @@ describe("formBonus", () => {
     winRun: number,
     lossRun: number,
     points5: number,
+    games5 = 5,
   ) => ({
     eloRank,
     position,
-    form: { winRun, lossRun, points5 },
+    form: { winRun, lossRun, points5, games5 },
   });
 
   it("slump: a top-6-rated club on 3+ defeats", () => {
@@ -226,6 +229,15 @@ describe("formBonus", () => {
 
   it("slump: a top-6-rated club on 3 points or fewer from 5", () => {
     expect(formBonus(club(3, 2, 0, 0, 3))).toBe(1.5);
+  });
+
+  it("no slump from points until a club has played 5 (one GW1 defeat isn't a run)", () => {
+    expect(formBonus(club(3, 15, 0, 1, 0, 1))).toBe(0);
+    expect(formBonus(club(3, 12, 0, 2, 1, 4))).toBe(0);
+  });
+
+  it("a defeat run still counts before 5 games", () => {
+    expect(formBonus(club(3, 18, 0, 3, 0, 3))).toBe(1.5);
   });
 
   it("hot: a top-half club on 4+ wins or 13+ points", () => {
@@ -346,7 +358,7 @@ describe("scoreCandidates", () => {
       position: i,
       previousPosition: i,
       rating: 1700 - 10 * i,
-      form: { winRun: 0, lossRun: 0, points5: 7 },
+      form: { winRun: 0, lossRun: 0, points5: 7, games5: 5 },
     };
   });
   const zero = { swing: 0, swingFloor: 0, range: 0, rangeFloor: 0, contest: 0 };
