@@ -110,9 +110,21 @@ describe("derbies and rivalry", () => {
 describe("interest", () => {
   const stakes: Record<"title" | "topFour" | "relegation", PrizeStakes> = {
     // 0.5 x (0.10 - 0.02) + 0.25 x (0.30 - 0.10) = 0.09
-    title: { swing: 0.1, swingFloor: 0.02, range: 0.3, rangeFloor: 0.1, contest: 0 },
+    title: {
+      swing: 0.1,
+      swingFloor: 0.02,
+      range: 0.3,
+      rangeFloor: 0.1,
+      contest: 0,
+    },
     // swing below its floor counts 0; 0.25 x (0.20 - 0.04) = 0.04
-    relegation: { swing: 0.01, swingFloor: 0.03, range: 0.2, rangeFloor: 0.04, contest: 0 },
+    relegation: {
+      swing: 0.01,
+      swingFloor: 0.03,
+      range: 0.2,
+      rangeFloor: 0.04,
+      contest: 0,
+    },
     // 0.5 x 0.2 = 0.1
     topFour: { swing: 0.2, swingFloor: 0, range: 0, rangeFloor: 0, contest: 0 },
   };
@@ -135,13 +147,49 @@ describe("interest", () => {
 describe("formFromResults", () => {
   // T, oldest first: W, L, D, W, W -> most recent first W W D L W.
   const results = [
-    { homeId: "T", awayId: "X", homeGoals: 2, awayGoals: 0, kickoffTime: "2026-08-16T14:00:00Z" },
-    { homeId: "Y", awayId: "T", homeGoals: 3, awayGoals: 1, kickoffTime: "2026-08-23T14:00:00Z" },
-    { homeId: "T", awayId: "Z", homeGoals: 1, awayGoals: 1, kickoffTime: "2026-08-30T14:00:00Z" },
-    { homeId: "X", awayId: "T", homeGoals: 0, awayGoals: 2, kickoffTime: "2026-09-13T14:00:00Z" },
+    {
+      homeId: "T",
+      awayId: "X",
+      homeGoals: 2,
+      awayGoals: 0,
+      kickoffTime: "2026-08-16T14:00:00Z",
+    },
+    {
+      homeId: "Y",
+      awayId: "T",
+      homeGoals: 3,
+      awayGoals: 1,
+      kickoffTime: "2026-08-23T14:00:00Z",
+    },
+    {
+      homeId: "T",
+      awayId: "Z",
+      homeGoals: 1,
+      awayGoals: 1,
+      kickoffTime: "2026-08-30T14:00:00Z",
+    },
+    {
+      homeId: "X",
+      awayId: "T",
+      homeGoals: 0,
+      awayGoals: 2,
+      kickoffTime: "2026-09-13T14:00:00Z",
+    },
     // Out of order on purpose: sorting is by kickoff, not array position.
-    { homeId: "Y", awayId: "X", homeGoals: 0, awayGoals: 1, kickoffTime: "2026-09-20T14:00:00Z" },
-    { homeId: "T", awayId: "Y", homeGoals: 4, awayGoals: 0, kickoffTime: "2026-09-20T14:00:00Z" },
+    {
+      homeId: "Y",
+      awayId: "X",
+      homeGoals: 0,
+      awayGoals: 1,
+      kickoffTime: "2026-09-20T14:00:00Z",
+    },
+    {
+      homeId: "T",
+      awayId: "Y",
+      homeGoals: 4,
+      awayGoals: 0,
+      kickoffTime: "2026-09-20T14:00:00Z",
+    },
   ];
 
   it("win run, defeat run and points from the last 5", () => {
@@ -160,7 +208,13 @@ describe("formFromResults", () => {
 });
 
 describe("formBonus", () => {
-  const club = (eloRank: number, position: number, winRun: number, lossRun: number, points5: number) => ({
+  const club = (
+    eloRank: number,
+    position: number,
+    winRun: number,
+    lossRun: number,
+    points5: number,
+  ) => ({
     eloRank,
     position,
     form: { winRun, lossRun, points5 },
@@ -241,21 +295,43 @@ describe("compareRanked: ADR 0014 D2 tiebreaks", () => {
     [...xs].sort(compareRanked).map((x) => x.providerMatchId);
 
   it("higher score first", () => {
-    expect(order({ ...base, providerMatchId: "1" }, { ...base, score: 2, providerMatchId: "2" })).toEqual(["2", "1"]);
+    expect(
+      order(
+        { ...base, providerMatchId: "1" },
+        { ...base, score: 2, providerMatchId: "2" },
+      ),
+    ).toEqual(["2", "1"]);
   });
 
   it("then the better single club (lower quality position)", () => {
-    expect(order({ ...base, providerMatchId: "1" }, { ...base, bestQualityPosition: 1, providerMatchId: "2" })).toEqual(["2", "1"]);
+    expect(
+      order(
+        { ...base, providerMatchId: "1" },
+        { ...base, bestQualityPosition: 1, providerMatchId: "2" },
+      ),
+    ).toEqual(["2", "1"]);
   });
 
   it("then the earliest kickoff", () => {
     expect(
-      order({ ...base, providerMatchId: "1" }, { ...base, kickoffTime: new Date("2026-10-04T11:30:00Z"), providerMatchId: "2" }),
+      order(
+        { ...base, providerMatchId: "1" },
+        {
+          ...base,
+          kickoffTime: new Date("2026-10-04T11:30:00Z"),
+          providerMatchId: "2",
+        },
+      ),
     ).toEqual(["2", "1"]);
   });
 
   it("then the numeric provider match id, so 9 sorts before 10", () => {
-    expect(order({ ...base, providerMatchId: "10" }, { ...base, providerMatchId: "9" })).toEqual(["9", "10"]);
+    expect(
+      order(
+        { ...base, providerMatchId: "10" },
+        { ...base, providerMatchId: "9" },
+      ),
+    ).toEqual(["9", "10"]);
   });
 });
 
@@ -289,7 +365,13 @@ describe("scoreCandidates", () => {
     stakes: {
       "34": { title: zero, topFour: zero, relegation: zero },
       "12": {
-        title: { swing: 0.1, swingFloor: 0.02, range: 0.3, rangeFloor: 0.1, contest: 0.2 },
+        title: {
+          swing: 0.1,
+          swingFloor: 0.02,
+          range: 0.3,
+          rangeFloor: 0.1,
+          contest: 0.2,
+        },
         topFour: zero,
         relegation: zero,
       },

@@ -36,7 +36,10 @@ function rounds(n: number): SimFixture[] {
   const ids = Array.from({ length: 20 }, (_, i) => `t${i + 1}`);
   const out: SimFixture[] = [];
   for (let r = 0; r < n; r++) {
-    const order = [ids[0], ...ids.slice(1).map((_, i) => ids[1 + ((i + r) % 19)])];
+    const order = [
+      ids[0],
+      ...ids.slice(1).map((_, i) => ids[1 + ((i + r) % 19)]),
+    ];
     for (let k = 0; k < 10; k++) {
       out.push({ id: `r${r}m${k}`, homeId: order[k], awayId: order[19 - k] });
     }
@@ -105,9 +108,9 @@ describe("simulateSeason: seeding", () => {
   });
 
   it("a different seed gives different output", () => {
-    expect(simulateSeason({ ...input, seed: seedFor("season-1", 12) })).not.toEqual(
-      simulateSeason({ ...input, seed: seedFor("season-1", 13) }),
-    );
+    expect(
+      simulateSeason({ ...input, seed: seedFor("season-1", 12) }),
+    ).not.toEqual(simulateSeason({ ...input, seed: seedFor("season-1", 13) }));
   });
 
   it("the seed depends on both the season and the gameweek", () => {
