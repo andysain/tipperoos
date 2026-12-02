@@ -440,7 +440,12 @@ describe("loadPickBoardGameweek", () => {
       teams: {
         list: [
           { id: "t1a", name: "Arsenal", short_code: "ARS" },
-          { id: "t1b", name: "Tottenham", short_code: "TOT" },
+          {
+            id: "t1b",
+            name: "Tottenham Hotspur",
+            display_name: "Tottenham",
+            short_code: "TOT",
+          },
           { id: "t2a", name: "Wolves", short_code: "WOL" },
           { id: "t2b", name: "Everton", short_code: "EVE" },
         ],

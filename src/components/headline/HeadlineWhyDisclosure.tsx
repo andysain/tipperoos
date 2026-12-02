@@ -18,19 +18,21 @@ import type { HeadlineWhy } from "@/app/_lib/headline-why";
  */
 export function HeadlineWhyDisclosure({
   why,
-  headlineLabel,
   defaultOpen = false,
 }: {
   why: HeadlineWhy;
-  /** "Home v Away" for the Headline's own bar. */
-  headlineLabel: string;
   /** Closed on the Pick Board (filing comes first); open on the reveal. */
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
   const rows = [
-    { label: headlineLabel, closeness: 1, chosen: true, isRandomPick: false },
+    {
+      label: why.headlineLabel,
+      closeness: 1,
+      chosen: true,
+      isRandomPick: false,
+    },
     ...why.contenders.map((c) => ({ ...c, chosen: false })),
   ];
 

@@ -84,11 +84,7 @@ export function RevealCard({
         {/* Open by default: the reveal is where the week's story is read,
             in every state including called off (issue #237 D2). */}
         {match.why ? (
-          <HeadlineWhyDisclosure
-            why={match.why}
-            headlineLabel={`${match.home.name} v ${match.away.name}`}
-            defaultOpen
-          />
+          <HeadlineWhyDisclosure why={match.why} defaultOpen />
         ) : null}
       </CardShellHeader>
       <CardShellSeam

@@ -423,12 +423,7 @@ function CardHeader({
           <TeamRow team={away} fill={awayFill} />
         </div>
       )}
-      {why ? (
-        <HeadlineWhyDisclosure
-          why={why}
-          headlineLabel={`${home.name} v ${away.name}`}
-        />
-      ) : null}
+      {why ? <HeadlineWhyDisclosure why={why} /> : null}
     </CardShellHeader>
   );
 }

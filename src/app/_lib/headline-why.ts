@@ -23,6 +23,8 @@ export interface HeadlineContender {
 export interface HeadlineWhy {
   /** Plain text -- render as a React text node, never as HTML. */
   reason: string;
+  /** "Home v Away" for the Headline's own bar, short club names. */
+  headlineLabel: string;
   contenders: HeadlineContender[];
 }
 
@@ -74,5 +76,9 @@ export function buildHeadlineWhy(
       },
     ];
   });
-  return { reason, contenders };
+  return {
+    reason,
+    headlineLabel: labelFor(headlineMatchId) ?? "",
+    contenders,
+  };
 }

@@ -119,7 +119,12 @@ function buildPickBoardTeam(
   teamId: string,
   teamsById: Map<
     string,
-    { name: string; shortCode: string | null; position: number | null }
+    {
+      name: string;
+      displayName: string;
+      shortCode: string | null;
+      position: number | null;
+    }
   >,
 ): PickBoardTeam {
   const team = teamsById.get(teamId);
@@ -138,17 +143,30 @@ async function loadTeamsById(
 ): Promise<
   Map<
     string,
-    { name: string; shortCode: string | null; position: number | null }
+    {
+      name: string;
+      displayName: string;
+      shortCode: string | null;
+      position: number | null;
+    }
   >
 > {
   const result = new Map<
     string,
-    { name: string; shortCode: string | null; position: number | null }
+    {
+      name: string;
+      displayName: string;
+      shortCode: string | null;
+      position: number | null;
+    }
   >();
   if (teamIds.length === 0) return result;
 
   const [teamsResult, standingsResult] = await Promise.all([
-    supabase.from("teams").select("id, name, short_code").in("id", teamIds),
+    supabase
+      .from("teams")
+      .select("id, name, display_name, short_code")
+      .in("id", teamIds),
     supabase
       .from("team_standings")
       .select("team_id, position")
@@ -169,6 +187,8 @@ async function loadTeamsById(
   for (const team of teamsResult.data ?? []) {
     result.set(team.id, {
       name: team.name,
+      // Short club name ("Brighton") for compact labels (issue #237).
+      displayName: team.display_name ?? team.name,
       shortCode: team.short_code,
       position: positionByTeamId.get(team.id) ?? null,
     });
@@ -321,8 +341,8 @@ export async function loadPickBoardGameweek(
       gwRow.match_1_selection,
       (id) => {
         const m = matchById.get(id);
-        const home = m && teamsById.get(m.team_a_id)?.name;
-        const away = m && teamsById.get(m.team_b_id)?.name;
+        const home = m && teamsById.get(m.team_a_id)?.displayName;
+        const away = m && teamsById.get(m.team_b_id)?.displayName;
         return home && away ? `${home} v ${away}` : null;
       },
       gwRow.match_2_id,

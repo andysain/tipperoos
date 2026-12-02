@@ -13,6 +13,7 @@ const GW13 = {
   ],
 };
 const labels: Record<string, string> = {
+  m1: "Bournemouth v Brighton",
   m2: "Arsenal v Tottenham",
   m3: "Wolves v Everton",
 };
@@ -43,6 +44,7 @@ describe("buildHeadlineWhy", () => {
       "m1",
     );
     expect(why?.reason).toBe("Bournemouth 5th, 1 pt off the top four");
+    expect(why?.headlineLabel).toBe("Bournemouth v Brighton");
     expect(why?.contenders.map((c) => c.label)).toEqual([
       "Arsenal v Tottenham",
       "Wolves v Everton",
@@ -73,6 +75,7 @@ describe("buildHeadlineWhy", () => {
   it("keeps the reason with no runners-up when the record has none", () => {
     expect(buildHeadlineWhy("r", null, labelFor, null, "m1")).toEqual({
       reason: "r",
+      headlineLabel: "Bournemouth v Brighton",
       contenders: [],
     });
   });
@@ -80,7 +83,11 @@ describe("buildHeadlineWhy", () => {
   it("shows no bars when the record's top entry isn't this Headline", () => {
     expect(
       buildHeadlineWhy("r", GW13, labelFor, null, "some-other-match"),
-    ).toEqual({ reason: "r", contenders: [] });
+    ).toEqual({
+      reason: "r",
+      headlineLabel: "",
+      contenders: [],
+    });
   });
 
   it("is null without a reason, whatever the record holds", () => {

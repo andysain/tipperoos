@@ -104,19 +104,24 @@ export async function loadGameweekReveal(
     .from("matches")
     .select(
       "id, kickoff_time, team_a_score, team_b_score, team_a_id, team_b_id, " +
-        "team_a:teams!matches_team_a_id_fkey(name, short_code), " +
-        "team_b:teams!matches_team_b_id_fkey(name, short_code)",
+        "team_a:teams!matches_team_a_id_fkey(name, display_name, short_code), " +
+        "team_b:teams!matches_team_b_id_fkey(name, display_name, short_code)",
     )
     .in("id", Array.from(new Set([...matchIds, ...runnerUpIds])));
   if (matchError) throw matchError;
 
+  type Team = {
+    name: string;
+    display_name: string | null;
+    short_code: string | null;
+  };
   type Row = {
     id: string;
     kickoff_time: string;
     team_a_score: number | null;
     team_b_score: number | null;
-    team_a: { name: string; short_code: string | null } | null;
-    team_b: { name: string; short_code: string | null } | null;
+    team_a: Team | null;
+    team_b: Team | null;
   };
   const byId = new Map(
     ((matchRows ?? []) as unknown as Row[]).map((m) => [m.id, m]),
@@ -189,9 +194,12 @@ export async function loadGameweekReveal(
               gw.match_1_selection,
               (id) => {
                 const m = byId.get(id);
-                return m?.team_a && m.team_b
-                  ? `${m.team_a.name} v ${m.team_b.name}`
-                  : null;
+                // Short club names ("Brighton") for the compact bar labels.
+                const short = (t: Team | null) =>
+                  t ? (t.display_name ?? t.name) : null;
+                const home = m && short(m.team_a);
+                const away = m && short(m.team_b);
+                return home && away ? `${home} v ${away}` : null;
               },
               (gw.match_2_id as string | null) ?? null,
               slot.matchId,
