@@ -87,7 +87,7 @@ interface TeamStandingsRow {
 
 interface TeamRow {
   id: string;
-  name: string;
+  display_name: string; // short club name for reason lines (#246 D9)
   provider_team_id: string;
   previous_season_position: number | null;
 }
@@ -532,7 +532,7 @@ function selectHeadlineV5(input: {
   }
   const table: ReasonClub[] = standings.map((r) => ({
     teamId: r.team_id,
-    name: team(r.team_id).name,
+    name: team(r.team_id).display_name,
     position: r.position,
     points: r.points as number,
     gamesLeft: gamesLeft.get(r.team_id) ?? 0,
@@ -709,7 +709,7 @@ async function loadTeams(
 ): Promise<Map<string, TeamRow>> {
   const { data, error } = await supabase
     .from("teams")
-    .select("id, name, provider_team_id, previous_season_position");
+    .select("id, display_name, provider_team_id, previous_season_position");
   if (error) throw error;
   return new Map(((data ?? []) as TeamRow[]).map((t) => [t.id, t]));
 }

@@ -154,17 +154,19 @@ There's no shadow mode and no feature flag. The fallback is the kill switch, and
 - "Leaders Arsenal 5 pts clear"
 - "Relegation six-pointer: 16th v 17th, 1 pt apart"
 - "Liverpool 4th, level with 5th"
+- "Top-four race: 5th v 3rd, 1 pt apart" and "Relegation battle: 17th v 19th, 2 pts apart": both clubs within 2 places of the line and at most 3 pts apart, but not racing each other by the contest test (#246)
+- "Fulham 5th, up from 14th last season" and "Sunderland 7th, newly promoted": no race story, a club well above its expected place; only for a club that actually climbed (#246)
 
 A "six-pointer" line needs the two clubs to be racing each other: a raw pair contest of at least 0.114 (title), 0.161 (top four) or 0.148 (relegation). These are the research's scaled `stake ≥ 0.3` expressed without the historical reference values the app doesn't hold (#235).
 
 A zero gap reads "level with …" ("Leaders Arsenal level with 2nd", "Burnley 18th, level with 17th"), never "level on points clear/behind/from safety" as the research printed (#235).
 
-Before GW9, single-club title and top-four lines give way to plain positions and points gap ("2nd v 5th, 3 pts apart"). "games left" only appears once 10 or fewer remain.
+Early in the season the story lines give way to plain positions and points gap ("2nd v 5th, 3 pts apart"): every title line, six-pointers included, until GW13 (a third of the season), and the top-four race and single-club lines until GW9. The top-four six-pointer, which needs the strict contest test, and every relegation line are ungated (#246). A top-four single-club line names the club the prize is in doubt for: the one outside the top four, else the lower one, else the nearer to the line. "N games left" only appears once 10 or fewer remain ("1 game left" in the final round).
 
 Display rules:
 
 - **Story only:** no form, derby, reverse-fixture or "Final day" tags in the UI.
-- **Maximum 56 characters, never truncated.** A longer line falls back to "{pos} v {pos}, {gap}". `teams.name` short names are used.
+- **Maximum 56 characters, never truncated.** A longer line falls back to "{pos} v {pos}, {gap}". `teams.display_name` short names are used ("Brighton", "Man City"; #246).
 - **Kid-friendly copy, no betting language.** "Six-pointer", "relegation" and "champions" are fine.
 - **Where it shows:**
   - Headline card on the Pick Board: entry, filed, locked and live states, on its own caption row between the eyebrow and the team rows. The eyebrow is already full at 360px.
