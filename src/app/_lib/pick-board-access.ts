@@ -326,6 +326,7 @@ export async function loadPickBoardGameweek(
         return home && away ? `${home} v ${away}` : null;
       },
       gwRow.match_2_id,
+      gwRow.match_1_id ?? "",
     ),
   );
   const slot2 = buildSlot(

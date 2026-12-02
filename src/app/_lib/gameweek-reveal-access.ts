@@ -194,6 +194,7 @@ export async function loadGameweekReveal(
                   : null;
               },
               (gw.match_2_id as string | null) ?? null,
+              slot.matchId,
             )
           : null,
     });

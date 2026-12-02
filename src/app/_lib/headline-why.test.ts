@@ -40,6 +40,7 @@ describe("buildHeadlineWhy", () => {
       GW13,
       labelFor,
       null,
+      "m1",
     );
     expect(why?.reason).toBe("Bournemouth 5th, 1 pt off the top four");
     expect(why?.contenders.map((c) => c.label)).toEqual([
@@ -54,7 +55,7 @@ describe("buildHeadlineWhy", () => {
   });
 
   it("flags a runner-up that is this week's Random match", () => {
-    const why = buildHeadlineWhy("r", GW13, labelFor, "m3");
+    const why = buildHeadlineWhy("r", GW13, labelFor, "m3", "m1");
     expect(why?.contenders.map((c) => c.isRandomPick)).toEqual([false, true]);
   });
 
@@ -64,19 +65,26 @@ describe("buildHeadlineWhy", () => {
       GW13,
       (id) => (id === "m3" ? "W v E" : null),
       null,
+      "m1",
     );
     expect(why?.contenders.map((c) => c.label)).toEqual(["W v E"]);
   });
 
   it("keeps the reason with no runners-up when the record has none", () => {
-    expect(buildHeadlineWhy("r", null, labelFor, null)).toEqual({
+    expect(buildHeadlineWhy("r", null, labelFor, null, "m1")).toEqual({
       reason: "r",
       contenders: [],
     });
   });
 
+  it("shows no bars when the record's top entry isn't this Headline", () => {
+    expect(
+      buildHeadlineWhy("r", GW13, labelFor, null, "some-other-match"),
+    ).toEqual({ reason: "r", contenders: [] });
+  });
+
   it("is null without a reason, whatever the record holds", () => {
-    expect(buildHeadlineWhy(null, GW13, labelFor, null)).toBeNull();
-    expect(buildHeadlineWhy("", GW13, labelFor, null)).toBeNull();
+    expect(buildHeadlineWhy(null, GW13, labelFor, null, "m1")).toBeNull();
+    expect(buildHeadlineWhy("", GW13, labelFor, null, "m1")).toBeNull();
   });
 });

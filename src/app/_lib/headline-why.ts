@@ -55,9 +55,13 @@ export function buildHeadlineWhy(
   selection: unknown,
   labelFor: (matchId: string) => string | null,
   randomMatchId: string | null,
+  /** The slot's match_1_id: a record whose top entry isn't this match is
+   *  out of step with the slot, so it gets no bars rather than wrong ones. */
+  headlineMatchId: string,
 ): HeadlineWhy | null {
   if (!reason) return null;
-  const [headline, ...rest] = ranked(selection);
+  const all = ranked(selection);
+  const [headline, ...rest] = all[0]?.fixtureId === headlineMatchId ? all : [];
   const contenders = rest.flatMap((r) => {
     const label = labelFor(r.fixtureId);
     if (!label) return [];
