@@ -49,16 +49,18 @@ quality   = −min(average quality-ranking position of the two clubs, 12)
             quality ranking: GW1 = last season's finish (Elo rank for a promoted club),
             blending linearly to ½ live position + ½ Elo rank by GW11
 intrigue  = −3 · (1 − closeness)/0.75                           mismatch
-            + form, up to 2: 1.5 for a top-6-rated club on a 3+ league-defeat run,
-              1.0 for a top-half club on a 4+ win run
-            + surprise, up to 2: a top-7 club sitting above its Elo rank, from GW6
+            + form: the larger of the two clubs' bonuses (so at most 1.5):
+              1.5 for a top-6-rated club on 3+ league defeats, or ≤ 3 pts from its last 5 once it has played 5,
+              1.0 for a top-half club on 4+ league wins or ≥ 13 pts from its last 5
+            + surprise, up to 2: 0.5 per place a top-7 club sits above its Elo rank, from GW6
 rotation  = −1.5 per club per appearance in this competition's previous two Headlines
             −1 per Headline a club has had this season beyond twice its fair share
             (fair share = 2 × rounds so far / 20)
 ```
 
 - **Ties** break on the better single club, then earliest kickoff, then `Number(provider_match_id)`. That's ADR 0006's order.
-- **All constants live in one block** with a method version (`headline-v5`), stored with every selection (D7).
+- **All constants live in one block** with a method version (`headline-v5`), stored with every selection (D7). The derby list is part of that block (`src/lib/match-selection/score.ts`), keyed by football-data team id.
+- **Where this prose and `research/headline-match/headline.py` differ, the Python is the method,** except where noted. It produced the backtested picks (#235). One deliberate exception: the research's points-from-last-5 slump also fired before a club had played 5, so one GW1 defeat counted as a slump. It changed none of the 60 clear-margin backtested picks.
 - **These values were tuned by eye** on two and a third seasons. They are expected to move, and a change to any of them is a new method version, not a new ADR.
 
 ### D3 — Stakes are measured across the whole league, by simulation
@@ -147,10 +149,15 @@ There's no shadow mode and no feature flag. The fallback is the kill switch, and
 `match_1_reason` is a single line built from table facts. The model decides what kind of story it is; the table supplies the words. Examples:
 
 - "Title six-pointer: 1st v 3rd, 3 pts apart"
-- "Man City must win or Arsenal are champions" (only when the points arithmetic says so)
+- "Man City must win or Arsenal are champions" (only when the points arithmetic says so, checked against every club, not just 2nd)
+- "Arsenal can clinch the title with a win" (the same check)
 - "Leaders Arsenal 5 pts clear"
 - "Relegation six-pointer: 16th v 17th, 1 pt apart"
 - "Liverpool 4th, level with 5th"
+
+A "six-pointer" line needs the two clubs to be racing each other: a raw pair contest of at least 0.114 (title), 0.161 (top four) or 0.148 (relegation). These are the research's scaled `stake ≥ 0.3` expressed without the historical reference values the app doesn't hold (#235).
+
+A zero gap reads "level with …" ("Leaders Arsenal level with 2nd", "Burnley 18th, level with 17th"), never "level on points clear/behind/from safety" as the research printed (#235).
 
 Before GW9, single-club title and top-four lines give way to plain positions and points gap ("2nd v 5th, 3 pts apart"). "games left" only appears once 10 or fewer remain.
 
