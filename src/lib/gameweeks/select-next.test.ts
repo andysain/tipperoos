@@ -1,9 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   LIVE_STANDINGS_STALE_MS,
   selectNextGameweekSlots,
 } from "./select-next";
+import { seedFor, simulateSeason } from "@/lib/match-selection/simulate";
+import { MAX_REASON_LENGTH } from "@/lib/match-selection/reason";
+
+// Pass-through spy, so a test can count simulations per selection pass (D6).
+vi.mock("@/lib/match-selection/simulate", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/lib/match-selection/simulate")>();
+  return { ...actual, simulateSeason: vi.fn(actual.simulateSeason) };
+});
 
 // Golden values hand-derived per issue #92's decision log. Proven
 // end-to-end (gameweeks/matches/team_standings/teams reads -> rule
@@ -16,51 +25,101 @@ interface Row {
   [key: string]: unknown;
 }
 
-function filterable(rows: Row[]): {
+type Filter = (r: Row) => boolean;
+
+// Chainable read: filters narrow, `.order()` keys sort in call order (primary
+// first) when the query resolves, so production's explicit ordering is real.
+function filterable(
+  rows: Row[],
+  orders: string[] = [],
+  onResolve: () => void = () => {},
+): {
   eq: (col: string, val: unknown) => ReturnType<typeof filterable>;
   in: (col: string, vals: readonly unknown[]) => ReturnType<typeof filterable>;
-  order: () => ReturnType<typeof filterable>;
+  is: (col: string, val: null) => ReturnType<typeof filterable>;
+  order: (col: string) => ReturnType<typeof filterable>;
+  maybeSingle: () => Promise<{ data: Row | null; error: null }>;
   then: (resolve: (result: { data: Row[]; error: null }) => void) => void;
 } {
+  const narrow = (f: Filter) => filterable(rows.filter(f), orders, onResolve);
+  const sorted = () =>
+    [...rows].sort((a, b) => {
+      for (const col of orders) {
+        const [x, y] = [String(a[col]), String(b[col])];
+        if (x !== y) return x < y ? -1 : 1;
+      }
+      return 0;
+    });
   return {
-    eq: (col, val) => filterable(rows.filter((r) => r[col] === val)),
-    in: (col, vals) => filterable(rows.filter((r) => vals.includes(r[col]))),
-    order: () => filterable(rows),
-    then: (resolve) => resolve({ data: rows, error: null }),
+    eq: (col, val) => narrow((r) => r[col] === val),
+    in: (col, vals) => narrow((r) => vals.includes(r[col])),
+    is: (col, val) => narrow((r) => (r[col] ?? null) === val),
+    order: (col) => filterable(rows, [...orders, col], onResolve),
+    maybeSingle: () => {
+      onResolve();
+      return Promise.resolve({ data: sorted()[0] ?? null, error: null });
+    },
+    then: (resolve) => {
+      onResolve();
+      resolve({ data: sorted(), error: null });
+    },
   };
 }
 
-function fakeSupabase(seed: {
-  competitions?: Row[];
-  gameweeks?: Row[];
-  matches?: Row[];
-  team_standings?: Row[];
-  teams?: Row[];
-}) {
+function fakeSupabase(
+  seed: {
+    competitions?: Row[];
+    gameweeks?: Row[];
+    matches?: Row[];
+    team_standings?: Row[];
+    teams?: Row[];
+    seasons?: Row[];
+  },
+  hooks: { onSelect?: (table: string) => void } = {},
+) {
   const tables: Record<string, Row[]> = {
     competitions: seed.competitions ?? [],
     gameweeks: seed.gameweeks ?? [],
     matches: seed.matches ?? [],
     team_standings: seed.team_standings ?? [],
     teams: seed.teams ?? [],
+    seasons: seed.seasons ?? [],
+    sync_log: [],
   };
+
+  // update(...).eq(...).is(...)[.select()] -- filters apply when it resolves,
+  // and the updated rows come back as `data` (production checks for 0 rows).
+  function updater(table: string, changes: Row, filters: Filter[]) {
+    const apply = () => {
+      const hits: Row[] = [];
+      tables[table] = tables[table].map((r) => {
+        if (!filters.every((f) => f(r))) return r;
+        const next = { ...r, ...changes };
+        hits.push(next);
+        return next;
+      });
+      return { data: hits, error: null };
+    };
+    return {
+      eq: (col: string, val: unknown) =>
+        updater(table, changes, [...filters, (r) => r[col] === val]),
+      is: (col: string, val: null) =>
+        updater(table, changes, [...filters, (r) => (r[col] ?? null) === val]),
+      select: () => Promise.resolve(apply()),
+      then: (resolve: (result: { data: Row[]; error: null }) => void) =>
+        resolve(apply()),
+    };
+  }
 
   const client = {
     from: (table: string) => ({
-      select: (_cols: string) => filterable(tables[table]),
+      select: (_cols: string) =>
+        filterable(tables[table], [], () => hooks.onSelect?.(table)),
       insert: (row: Row) => {
         tables[table].push(row);
         return Promise.resolve({ error: null });
       },
-      update: (changes: Row) => ({
-        eq: (col: string, val: unknown) => {
-          const index = tables[table].findIndex((r) => r[col] === val);
-          if (index >= 0) {
-            tables[table][index] = { ...tables[table][index], ...changes };
-          }
-          return Promise.resolve({ error: null });
-        },
-      }),
+      update: (changes: Row) => updater(table, changes, []),
     }),
   } as unknown as SupabaseClient;
 
@@ -517,5 +576,290 @@ describe("selectNextGameweekSlots end-of-round timing (issue #232)", () => {
     });
     expect(selected).toBe(0);
     expect(tables.gameweeks.length).toBe(1);
+  });
+});
+
+// Issue #236 / ADR 0014 D4, D7, D8, D11: the Headline (Match 1) is chosen by
+// stakes and closeness, with a loud fallback to the old rule.
+//
+// The world: gameweek 10 of a 20-club season, two rounds left in the table.
+// t1 (25 pts) v t2 (24) is the title decider; top four and relegation are
+// already settled on points. Last season's table is the live one reversed, and
+// every club has played 9 (< 10), so the old rule ranks on last season and
+// picks t19 v t20 -- the v5 pick must differ to prove the switch.
+describe("selectNextGameweekSlots Headline v5 (issue #236)", () => {
+  const CLUBS = Array.from({ length: 20 }, (_, i) => `t${i + 1}`);
+  const POINTS = [
+    25, 24, 20, 19, 10, 10, 9, 9, 9, 8, 8, 8, 8, 7, 7, 7, 7, 0, 0, 0,
+  ];
+  const GW10_KICKOFF = "2026-10-24T14:00:00Z";
+  const MORE_THAN_48H = new Date("2026-10-21T00:00:00Z");
+  const WITHIN_48H = new Date("2026-10-23T00:00:00Z");
+  const TITLE_DECIDER = "g10-1"; // t1 v t2
+  const OLD_RULE_PICK = "g10-10"; // t19 v t20
+
+  const pairs = (order: number[][]) =>
+    order.map(([h, a]) => [`t${h}`, `t${a}`] as const);
+  const GW9 = pairs([
+    [1, 3],
+    [2, 4],
+    [5, 7],
+    [6, 8],
+    [9, 11],
+    [10, 12],
+    [13, 15],
+    [14, 16],
+    [17, 18],
+    [19, 20],
+  ]);
+  const GW10 = pairs(
+    Array.from({ length: 10 }, (_, i) => [2 * i + 1, 2 * i + 2]),
+  );
+  const GW11 = GW9.map(([h, a]) => [a, h] as const);
+
+  function world(
+    opts: {
+      startRatings?: Record<string, number> | null;
+      omitRating?: string;
+      omitGw9?: string;
+      played?: number;
+      standings?: boolean;
+      competitions?: string[];
+    } = {},
+    hooks: { onSelect?: (table: string) => void } = {},
+  ) {
+    const competitions = opts.competitions ?? ["c1"];
+    const ratings = Object.fromEntries(
+      CLUBS.filter((t) => t !== opts.omitRating).map((t, i) => [
+        t,
+        1700 - 15 * i,
+      ]),
+    );
+    const fixture = (
+      id: string,
+      [home, away]: readonly [string, string],
+      matchday: number,
+      extra: Partial<Row>,
+    ) =>
+      match(id, {
+        team_a_id: home,
+        team_b_id: away,
+        matchday,
+        provider_match_id: String(
+          1000 + matchday * 20 + Number(id.split("-")[1]),
+        ),
+        team_a_score: null,
+        team_b_score: null,
+        ...extra,
+      });
+    const matches = [
+      ...GW9.filter(([h, a]) => h !== opts.omitGw9 && a !== opts.omitGw9).map(
+        (p, i) =>
+          fixture(`g9-${i + 1}`, p, 9, {
+            status: "completed",
+            kickoff_time: "2026-10-17T14:00:00Z",
+            team_a_score: 1,
+            team_b_score: 0,
+          }),
+      ),
+      ...GW10.map((p, i) =>
+        fixture(`g10-${i + 1}`, p, 10, { kickoff_time: GW10_KICKOFF }),
+      ),
+      ...GW11.map((p, i) =>
+        fixture(`g11-${i + 1}`, p, 11, {
+          kickoff_time: "2026-10-31T15:00:00Z",
+        }),
+      ),
+    ];
+    return fakeSupabase(
+      {
+        competitions: competitions.map((id, i) => ({
+          id,
+          created_at: `2026-01-0${i + 1}T00:00:00Z`,
+        })),
+        gameweeks: competitions.map((c) =>
+          gameweek({
+            id: `gw-${c}-9`,
+            competition_id: c,
+            number: 9,
+            match_1_id: "g9-1",
+            match_2_id: "g9-2",
+          }),
+        ),
+        matches,
+        seasons: [
+          {
+            id: "s1",
+            start_ratings:
+              opts.startRatings === undefined ? ratings : opts.startRatings,
+          },
+        ],
+        team_standings:
+          opts.standings === false
+            ? []
+            : CLUBS.map((t, i) => ({
+                season_id: "s1",
+                team_id: t,
+                position: i + 1,
+                played: opts.played ?? 9,
+                points: POINTS[i],
+                goal_difference: 10 - i,
+                updated_at: "2026-10-20T00:00:00Z",
+              })),
+        teams: CLUBS.map((t, i) => ({
+          id: t,
+          name: `Club ${i + 1}`,
+          provider_team_id: `x${i + 1}`,
+          previous_season_position: 20 - i,
+        })),
+      },
+      hooks,
+    );
+  }
+
+  const gw10 = (tables: Record<string, Row[]>, competition = "c1") =>
+    tables.gameweeks.find(
+      (g) => g.number === 10 && g.competition_id === competition,
+    );
+
+  beforeEach(() => vi.mocked(simulateSeason).mockClear());
+
+  it("writes the v5 Headline, its reason and its selection record in one write", async () => {
+    const { client, tables } = world();
+    const selected = await selectNextGameweekSlots(client, {
+      now: MORE_THAN_48H,
+      random: () => 0,
+    });
+
+    expect(selected).toBe(1);
+    const row = gw10(tables);
+    expect(row?.match_1_id).toBe(TITLE_DECIDER);
+    expect(row?.match_1_id).not.toBe(OLD_RULE_PICK);
+    expect(row?.match_2_id).not.toBe(TITLE_DECIDER);
+    const reason = row?.match_1_reason as string;
+    expect(typeof reason).toBe("string");
+    expect(reason.length).toBeGreaterThan(0);
+    expect(reason.length).toBeLessThanOrEqual(MAX_REASON_LENGTH);
+    const record = row?.match_1_selection as {
+      v: number;
+      seed: number;
+      top3: { fixtureId: string; score: number }[];
+      method: string;
+    };
+    expect(record.v).toBe(1);
+    expect(record.seed).toBe(seedFor("s1", 10));
+    expect(record.method).toBe("headline-v5");
+    expect(record.top3.length).toBe(3);
+    expect(record.top3[0].fixtureId).toBe(TITLE_DECIDER);
+    expect(record.top3.every((t) => Number.isFinite(t.score))).toBe(true);
+    expect(tables.sync_log.length).toBe(0);
+  });
+
+  it("falls back to the old rule straight away, loudly, when start_ratings is missing", async () => {
+    // More than 48h out with the gate failing too: ratings are checked first.
+    const { client, tables } = world({ startRatings: null, played: 0 });
+    expect(await selectNextGameweekSlots(client, { now: MORE_THAN_48H })).toBe(
+      1,
+    );
+
+    const row = gw10(tables);
+    expect(row?.match_1_id).toBe(OLD_RULE_PICK);
+    expect(row?.match_1_reason).toBeNull();
+    expect(row?.match_1_selection).toEqual({
+      v: 1,
+      seed: null,
+      top3: [],
+      method: "fallback",
+    });
+    expect(tables.sync_log.length).toBe(1);
+    const log = tables.sync_log[0];
+    expect(log.status).toBe("failure");
+    expect(log.sync_type).toBe("selection");
+    expect(log.provider_name).toBe("football-data.org");
+    expect(String(log.error_message)).toContain("c1");
+    expect(String(log.error_message)).toContain("start_ratings");
+    expect(vi.mocked(simulateSeason)).not.toHaveBeenCalled();
+  });
+
+  it("falls back when a club has no start rating and no completed result to trip foldRatings", async () => {
+    const { client, tables } = world({ omitRating: "t20", omitGw9: "t20" });
+    expect(await selectNextGameweekSlots(client, { now: MORE_THAN_48H })).toBe(
+      1,
+    );
+    expect(gw10(tables)?.match_1_id).toBe(OLD_RULE_PICK);
+    expect((gw10(tables)?.match_1_selection as { method: string }).method).toBe(
+      "fallback",
+    );
+    expect(tables.sync_log.length).toBe(1);
+    expect(String(tables.sync_log[0].error_message)).toContain("t20");
+  });
+
+  it("waits while standings are behind, more than 48 hours out", async () => {
+    const { client, tables } = world({ played: 0 });
+    expect(await selectNextGameweekSlots(client, { now: MORE_THAN_48H })).toBe(
+      0,
+    );
+    expect(gw10(tables)).toBeUndefined();
+    expect(tables.sync_log.length).toBe(0);
+  });
+
+  it("runs v5 on standings that are complete but behind, within 48 hours", async () => {
+    const { client, tables } = world({ played: 0 });
+    expect(await selectNextGameweekSlots(client, { now: WITHIN_48H })).toBe(1);
+    expect((gw10(tables)?.match_1_selection as { method: string }).method).toBe(
+      "headline-v5",
+    );
+    expect(tables.sync_log.length).toBe(0);
+  });
+
+  it("falls back when standings are missing, within 48 hours", async () => {
+    const { client, tables } = world({ standings: false });
+    expect(await selectNextGameweekSlots(client, { now: MORE_THAN_48H })).toBe(
+      0,
+    );
+    expect(await selectNextGameweekSlots(client, { now: WITHIN_48H })).toBe(1);
+    expect(gw10(tables)?.match_1_id).toBe(OLD_RULE_PICK);
+    expect((gw10(tables)?.match_1_selection as { method: string }).method).toBe(
+      "fallback",
+    );
+    expect(tables.sync_log.length).toBe(1);
+  });
+
+  it("an update that loses the race to another run writes nothing and logs nothing (D10)", async () => {
+    let raced = false;
+    const { client, tables } = world(
+      { startRatings: null },
+      {
+        onSelect: (table) => {
+          // After the already-selected check: another run lands its pick.
+          if (table !== "seasons" || raced) return;
+          raced = true;
+          const i = tables.gameweeks.findIndex((g) => g.id === "gw-c1-10");
+          tables.gameweeks[i] = { ...tables.gameweeks[i], match_1_id: "taken" };
+        },
+      },
+    );
+    tables.gameweeks.push(
+      gameweek({ id: "gw-c1-10", number: 10, match_1_id: null }),
+    );
+
+    expect(await selectNextGameweekSlots(client, { now: MORE_THAN_48H })).toBe(
+      0,
+    );
+    expect(gw10(tables)?.match_1_id).toBe("taken");
+    expect(tables.sync_log.length).toBe(0);
+  });
+
+  it("simulates once per pass and gives two competitions due together the same Headline (D11)", async () => {
+    const { client, tables } = world({ competitions: ["c1", "c2"] });
+    expect(
+      await selectNextGameweekSlots(client, {
+        now: MORE_THAN_48H,
+        random: () => 0,
+      }),
+    ).toBe(2);
+    expect(vi.mocked(simulateSeason)).toHaveBeenCalledTimes(1);
+    expect(gw10(tables, "c1")?.match_1_id).toBe(TITLE_DECIDER);
+    expect(gw10(tables, "c2")?.match_1_id).toBe(TITLE_DECIDER);
   });
 });
