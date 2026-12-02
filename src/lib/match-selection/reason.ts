@@ -12,9 +12,10 @@ const STORY_MINIMUM = 1.5; // below this much prize interest, there is no race s
 const LAST_SINGLE_CLUB_FREE_GAMEWEEK = 8; // too early for top-four talk (relegation has no gate)
 const LAST_TITLE_FREE_GAMEWEEK = 12; // too early for any title talk, a third of the season (#246 D8)
 const GAMES_LEFT_FROM = 10;
-// Two clubs within RACE_WINDOW places of a line and RACE_MAX_GAP points
-// (one win) of each other are racing over it, even when the model's
-// contest says they aren't racing each other (#246 D1).
+// Two clubs both within RACE_WINDOW places either side of a line (positions
+// 3-6 around the top four, 16-19 around the drop) and RACE_MAX_GAP points
+// (one win) apart are racing over it, even when the model's contest says
+// they aren't racing each other (#246 D1).
 const RACE_WINDOW = 2;
 const RACE_MAX_GAP = 3;
 const STORY_ORDER: readonly Prize[] = ["title", "relegation", "topFour"];
@@ -85,6 +86,10 @@ function story(input: ReasonInput): string {
     );
   const plain = positionsAndGap(h, a);
   // `line` is the last position on the good side: 4 for the top four, 17 for safety.
+  const nearer = (line: number) =>
+    Math.abs(a.position - line - 0.5) < Math.abs(h.position - line - 0.5)
+      ? a
+      : h;
   const racingOver = (line: number) =>
     [h, a].every(
       (c) =>
@@ -149,16 +154,13 @@ function story(input: ReasonInput): string {
     // The club the top four is in doubt for (#246 D7): the one outside it;
     // if both are inside, the lower; if both are outside, the nearer.
     const outside = [h, a].filter((c) => c.position > 4);
+    const lower = a.position > h.position ? a : h;
     const club =
       outside.length === 1
         ? outside[0]
         : outside.length === 0
-          ? a.position > h.position
-            ? a
-            : h
-          : Math.abs(a.position - 4.5) < Math.abs(h.position - 4.5)
-            ? a
-            : h;
+          ? lower
+          : nearer(4);
     if (club.position <= 4) {
       const gap = club.points - atPosition(5).points;
       return `${club.name} ${ordinal(club.position)}, ${gap === 0 ? "level with 5th" : `${pts(gap)} above 5th`}`;
@@ -171,8 +173,7 @@ function story(input: ReasonInput): string {
   const n = table.length;
   if (racingOver(n - 3)) return `Relegation battle: ${plain}`;
   // The club nearest the drop line carries the story.
-  const club =
-    Math.abs(a.position - 17.5) < Math.abs(h.position - 17.5) ? a : h;
+  const club = nearer(n - 3);
   if (club.position > n - 3) {
     const gap = atPosition(n - 3).points - club.points;
     return gap === 0

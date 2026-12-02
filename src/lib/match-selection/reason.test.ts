@@ -432,6 +432,20 @@ describe("top four", () => {
     ).toBe("Top-four race: 3rd v 4th, level on points");
   });
 
+  it("race window edges: 3 pts still a race, 6th inside, 2nd outside (#246)", () => {
+    const edges = table([60, 57, 56, 55, 54, 53, ...spread.slice(6)]);
+    expect(
+      reasonLine(
+        input({ table: edges, homeId: "t3", awayId: "t6", interest: four }),
+      ),
+    ).toBe("Top-four race: 3rd v 6th, 3 pts apart");
+    expect(
+      reasonLine(
+        input({ table: edges, homeId: "t2", awayId: "t5", interest: four }),
+      ),
+    ).toBe("Club 5 5th, 1 pt off the top four");
+  });
+
   it("no race line before GW9, too far apart, or outside the window (#246)", () => {
     expect(
       reasonLine(
@@ -511,6 +525,25 @@ describe("relegation", () => {
         }),
       ),
     ).toBe("Relegation battle: 17th v 19th, 2 pts apart");
+  });
+
+  it("relegation window edges: 16th and 19th inside, 15th and 20th outside (#246)", () => {
+    const t = table([...spread.slice(0, 14), 32, 31, 30, 29, 28, 27], 12);
+    expect(
+      reasonLine(
+        input({ table: t, homeId: "t16", awayId: "t19", interest: drop }),
+      ),
+    ).toBe("Relegation battle: 16th v 19th, 3 pts apart");
+    expect(
+      reasonLine(
+        input({ table: t, homeId: "t15", awayId: "t17", interest: drop }),
+      ),
+    ).toBe("Club 17 17th, 1 pt above the drop");
+    expect(
+      reasonLine(
+        input({ table: t, homeId: "t18", awayId: "t20", interest: drop }),
+      ),
+    ).toBe("Club 18 1 pt from safety");
   });
 
   it("one game left is singular (#246 D4)", () => {

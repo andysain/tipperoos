@@ -5,13 +5,20 @@ import {
   selectNextGameweekSlots,
 } from "./select-next";
 import { seedFor, simulateSeason } from "@/lib/match-selection/simulate";
-import { MAX_REASON_LENGTH } from "@/lib/match-selection/reason";
+import { MAX_REASON_LENGTH, reasonLine } from "@/lib/match-selection/reason";
 
 // Pass-through spy, so a test can count simulations per selection pass (D6).
 vi.mock("@/lib/match-selection/simulate", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/lib/match-selection/simulate")>();
   return { ...actual, simulateSeason: vi.fn(actual.simulateSeason) };
+});
+
+// Pass-through spy, so a test can see which club names reach the reason (#246 D9).
+vi.mock("@/lib/match-selection/reason", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/lib/match-selection/reason")>();
+  return { ...actual, reasonLine: vi.fn(actual.reasonLine) };
 });
 
 // Golden values hand-derived per issue #92's decision log. Proven
@@ -708,7 +715,7 @@ describe("selectNextGameweekSlots Headline v5 (issue #236)", () => {
               })),
         teams: CLUBS.map((t, i) => ({
           id: t,
-          name: `Club ${i + 1}`,
+          name: `Club ${i + 1} FC`,
           display_name: `Club ${i + 1}`,
           provider_team_id: `x${i + 1}`,
           previous_season_position: 20 - i,
@@ -742,6 +749,11 @@ describe("selectNextGameweekSlots Headline v5 (issue #236)", () => {
     const reason = row?.match_1_reason as string;
     // GW10 is before the title gate (#246 D8), so a title story is plain.
     expect(reason).toBe("1st v 2nd, 1 pt apart");
+    // ...but the reason is built from the short club name, not teams.name (#246 D9).
+    const reasonInput = vi.mocked(reasonLine).mock.calls.at(-1)?.[0];
+    expect(reasonInput?.table.find((c) => c.teamId === "t1")?.name).toBe(
+      "Club 1",
+    );
     expect(reason.length).toBeLessThanOrEqual(MAX_REASON_LENGTH);
     const record = row?.match_1_selection as {
       v: number;
