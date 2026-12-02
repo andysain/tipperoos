@@ -3,6 +3,7 @@
 // story() (206-281), minus every tag and the GW1 template (D9, D10). Clinch
 // lines check the whole table, not just 2nd (#235 decision log D5).
 
+import { PROMOTED_CLUB_SENTINEL_POSITION } from "./rules";
 import { CONSTANTS } from "./score";
 import type { Prize } from "./simulate";
 
@@ -55,6 +56,10 @@ function left(club: ReasonClub): string {
     : "";
 }
 
+function positionsAndGap(h: ReasonClub, a: ReasonClub): string {
+  return `${ordinal(h.position)} v ${ordinal(a.position)}, ${apart(h.points, a.points)}`;
+}
+
 const maxPoints = (c: ReasonClub) => c.points + 3 * c.gamesLeft;
 
 function story(input: ReasonInput): string {
@@ -72,7 +77,7 @@ function story(input: ReasonInput): string {
     throw new Error(
       `reasonLine: fixture ${homeId} v ${awayId} is not in the table`,
     );
-  const plain = `${ordinal(h.position)} v ${ordinal(a.position)}, ${apart(h.points, a.points)}`;
+  const plain = positionsAndGap(h, a);
 
   // The prize with the most interest carries the story (headline.py VALUE order breaks a tie).
   const z = STORY_ORDER.reduce((best, p) =>
@@ -80,7 +85,8 @@ function story(input: ReasonInput): string {
   );
   if (interest[z] < STORY_MINIMUM) {
     if (surprise >= 1) {
-      const climb = (c: ReasonClub) => c.position - (c.previousPosition ?? 21);
+      const climb = (c: ReasonClub) =>
+        c.position - (c.previousPosition ?? PROMOTED_CLUB_SENTINEL_POSITION);
       const c = climb(a) < climb(h) ? a : h;
       return `${c.name} ${ordinal(c.position)}, ${c.previousPosition === null ? "promoted" : `${ordinal(c.previousPosition)} last season`}`;
     }
@@ -114,7 +120,7 @@ function story(input: ReasonInput): string {
         return `${leader.name} can clinch the title with a win`;
       const lead = leader.points - atPosition(2).points;
       return lead === 0
-        ? `Leaders ${leader.name} level with 2nd`
+        ? `Leaders ${leader.name} level with 2nd${left(leader)}`
         : `Leaders ${leader.name} ${pts(lead)} clear${left(leader)}`;
     }
     const club = a.position < h.position ? a : h;
@@ -156,5 +162,5 @@ export function reasonLine(input: ReasonInput): string {
   if (line.length <= MAX_REASON_LENGTH) return line;
   const h = input.table.find((c) => c.teamId === input.homeId)!;
   const a = input.table.find((c) => c.teamId === input.awayId)!;
-  return `${ordinal(h.position)} v ${ordinal(a.position)}, ${apart(h.points, a.points)}`;
+  return positionsAndGap(h, a);
 }

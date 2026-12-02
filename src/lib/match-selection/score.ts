@@ -3,6 +3,7 @@
 // (154-202 terms, 295-306 rotation and ranking); where D2's prose and the
 // Python differ, the Python wins (#235 decision log D1).
 
+import type { EloResult } from "./elo";
 import { PRIZES, type Prize, type PrizeStakes } from "./simulate";
 
 export const METHOD_VERSION = "headline-v5";
@@ -81,13 +82,7 @@ export interface HeadlinePair {
   awayId: string;
 }
 
-export interface FormResult {
-  homeId: string;
-  awayId: string;
-  homeGoals: number;
-  awayGoals: number;
-  kickoffTime: string;
-}
+export type FormResult = Omit<EloResult, "providerMatchId">;
 
 export interface RankedCandidate {
   fixtureId: string;

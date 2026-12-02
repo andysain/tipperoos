@@ -147,6 +147,15 @@ describe("title", () => {
     ).toBe("Leaders Club 1 2 pts clear");
   });
 
+  it("a leader level on points with 2nd, games left in the run-in", () => {
+    const runIn = table([60, 60, ...spread.slice(2)], 9);
+    const line = reasonLine(
+      input({ table: runIn, homeId: "t9", awayId: "t1", interest: title }),
+    );
+    expect(line).toBe("Leaders Club 1 level with 2nd, 9 games left");
+    expect(line.length).toBe(43);
+  });
+
   it("a leader level on points with 2nd", () => {
     const t = table([60, 60, ...spread.slice(2)], 12);
     expect(
@@ -524,7 +533,7 @@ describe("every line, swept", () => {
   }
 
   it("never exceeds 56 characters", () => {
-    expect(Math.max(...lines.map((l) => l.length))).toBeLessThanOrEqual(56);
+    expect(lines.filter((l) => l.length > 56).length).toBe(0);
     expect(lines.length).toBe(2240);
   });
 

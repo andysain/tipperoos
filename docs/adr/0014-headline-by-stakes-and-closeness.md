@@ -157,6 +157,8 @@ There's no shadow mode and no feature flag. The fallback is the kill switch, and
 
 A "six-pointer" line needs the two clubs to be racing each other: a raw pair contest of at least 0.114 (title), 0.161 (top four) or 0.148 (relegation). These are the research's scaled `stake ≥ 0.3` expressed without the historical reference values the app doesn't hold (#235).
 
+A zero gap reads "level with …" ("Leaders Arsenal level with 2nd", "Burnley 18th, level with 17th"), never "level on points clear/behind/from safety" as the research printed (#235).
+
 Before GW9, single-club title and top-four lines give way to plain positions and points gap ("2nd v 5th, 3 pts apart"). "games left" only appears once 10 or fewer remain.
 
 Display rules:

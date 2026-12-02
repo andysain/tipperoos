@@ -4,7 +4,7 @@
 // (swing, range and their noise floors). Numbers can't match numpy's stream,
 // so parity with the research is on top picks, not values (#235 log D3).
 
-import { HOME_ADVANTAGE } from "./elo";
+import { expectedHome } from "./elo";
 
 export const SIMULATIONS = 10_000;
 export const RATING_NOISE = 40; // per-simulation strength noise (SD)
@@ -79,7 +79,7 @@ export function outcomeProbs(
   home: number,
   away: number,
 ): { home: number; draw: number } {
-  const e = 1 / (1 + 10 ** (-(home - away + HOME_ADVANTAGE) / 400));
+  const e = expectedHome(home, away);
   const draw = 0.3 * (1 - (2 * e - 1) ** 2);
   return { home: e - draw / 2, draw };
 }
