@@ -74,9 +74,22 @@ scoring report:
     world's two competitions so it never touches any other competition on
     shared staging. Asserts gameweek 2 is written for both from that pool,
     and that a repeat invocation selects nothing new (write-once).
+
+    **This step covers the Headline v5 fallback path, not v5 itself** (issue
+    #236 D12). v5 needs a full 20-club `team_standings` table, the season's
+    `seasons.start_ratings` and every club's `name`/`provider_team_id`; this
+    world has two clubs and no ratings, so selection falls back to the old
+    rule (`selectTopMatchup`), records `match_1_selection.method =
+"fallback"`, and writes one `sync_log` failure row per competition. The
+    step asserts that method. The v5 path itself is covered in
+    `src/lib/gameweeks/select-next.test.ts`.
+
 11. **dispose + baseline proof** — deletes every synthetic row (including the
-    selection runner's new matches and gameweek rows) in dependency order and
-    re-checks global row counts match the pre-run snapshot.
+    selection runner's new matches and gameweek rows, and the fallback's
+    `sync_log` rows, matched by this world's competition ids) in dependency
+    order and re-checks global row counts match the pre-run snapshot.
+    `sync_log` isn't in the row-count snapshot: real syncs write to it on
+    shared staging during a run.
 
 Any drift between the expected points (computed by the very same
 `recomputeMatchScores` the engine writes) and what's read back from the `scores`
@@ -162,6 +175,7 @@ mode exists for inspection and leaves rows on the shared staging project:
 
 ```sql
 -- printed at the end of the run; safe to re-run (matches on sim markers only)
+delete from sync_log where sync_type = 'selection' and exists (select 1 from competitions c where c.name like 'Sim Comp %' and sync_log.error_message like '%competition ' || c.id || ',%');
 delete from scores where match_id in (select id from matches where provider_name = 'sim');
 delete from picks where match_id in (select id from matches where provider_name = 'sim');
 delete from gameweeks where competition_id in (select id from competitions where name like 'Sim Comp %');

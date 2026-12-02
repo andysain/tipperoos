@@ -1,5 +1,7 @@
 # Both Tipped Matches are auto-selected; the Picker mechanic is deferred
 
+**Status:** Match 1 rule superseded by `docs/adr/0014-headline-by-stakes-and-closeness.md` (live from issue #236, 2026-12); it survives only as that method's fallback and for Gameweek 1. "When selection runs" is amended by ADR 0014 D5. Everything else stands.
+
 `CLAUDE.md`'s _Core weekly mechanic_ originally specified Match 1 as a random
 auto-selection and Match 2 as chosen by whoever finished last the previous
 Gameweek, with curated/marquee selection explicitly listed as a future
