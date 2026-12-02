@@ -122,8 +122,10 @@ interface Headline {
 // is actually due (issue #236 D5) -- most 30-minute cycles never get here.
 interface SeasonContext {
   startRatings: Record<string, number> | null;
-  matches: SeasonMatchRow[];
+  matches: SeasonMatchRow[] | null; // loaded only once ratings exist
 }
+
+const LEAGUE_SIZE = 20;
 
 interface PassCaches {
   rank: Map<string, RankSourceContext>;
@@ -301,8 +303,11 @@ async function selectForCompetition(
     // #236 D3: waiting can't help -- ratings are seeded by hand.
     headline = fallback("seasons.start_ratings is not seeded");
   } else {
+    // A read error here fails the step (logged, retried next cycle) rather
+    // than falling back: a blip shouldn't spend the write-once on the old rule.
+    const matches = await loadSeasonMatches(supabase, latest.season_id, season);
     // #236 D4 / ADR 0014 D4: the consistency gate, released 48h out.
-    const completedCount = season.matches.filter(
+    const completedCount = matches.filter(
       (m) => m.status === "completed",
     ).length;
     const standingsUsable =
@@ -319,7 +324,8 @@ async function selectForCompetition(
         seasonId: latest.season_id,
         gameweek: nextNumber,
         fixtures,
-        season: { ...season, startRatings: season.startRatings },
+        startRatings: season.startRatings,
+        matches,
         standings: rankContext.rows,
         teamsById,
         earlierHeadlineIds: gameweeks
@@ -383,7 +389,10 @@ async function selectForCompetition(
       status: "failure",
       error_message: `headline-v5 fallback: competition ${latest.competition_id}, gameweek ${nextNumber}: ${headline.fallbackCause}`,
     });
-    if (error) throw error;
+    // #236 D2: never throw after the write -- the selection did land, and a
+    // throw would make the route report it as failed.
+    if (error)
+      console.error("selection: fallback sync_log insert failed", error);
   }
 
   return true;
@@ -393,7 +402,7 @@ async function selectForCompetition(
 // foldRatings only throws for a club that has played -- so check up front.
 function standingsComplete(rows: readonly TeamStandingsRow[]): boolean {
   return (
-    rows.length === 20 &&
+    rows.length === LEAGUE_SIZE &&
     rows.every((r) => r.points !== null && r.goal_difference !== null)
   );
 }
@@ -406,13 +415,14 @@ function selectHeadlineV5(input: {
   seasonId: string;
   gameweek: number;
   fixtures: readonly SelectionFixture[];
-  season: SeasonContext & { startRatings: Record<string, number> };
+  startRatings: Readonly<Record<string, number>>;
+  matches: readonly SeasonMatchRow[];
   standings: readonly TeamStandingsRow[];
   teamsById: Map<string, TeamRow>;
   earlierHeadlineIds: readonly string[];
   simulationCache: Map<string, SimulationResult>;
 }): Headline {
-  const { seasonId, gameweek, fixtures, season, standings, teamsById } = input;
+  const { seasonId, gameweek, fixtures, matches, standings, teamsById } = input;
 
   if (!standingsComplete(standings)) {
     throw new Error(
@@ -420,7 +430,7 @@ function selectHeadlineV5(input: {
     );
   }
 
-  const results: EloResult[] = season.matches
+  const results: EloResult[] = matches
     .filter(
       (m) =>
         m.status === "completed" &&
@@ -435,7 +445,7 @@ function selectHeadlineV5(input: {
       kickoffTime: m.kickoff_time,
       providerMatchId: m.provider_match_id,
     }));
-  const ratings = foldRatings(season.startRatings, results);
+  const ratings = foldRatings(input.startRatings, results);
 
   const unrated = standings.filter((r) => !Number.isFinite(ratings[r.team_id]));
   if (unrated.length > 0) {
@@ -445,7 +455,7 @@ function selectHeadlineV5(input: {
   }
 
   const remaining = remainingFixtures(
-    season.matches.map((m) => ({
+    matches.map((m) => ({
       id: m.id,
       homeId: m.team_a_id,
       awayId: m.team_b_id,
@@ -484,7 +494,7 @@ function selectHeadlineV5(input: {
     form: formFromResults(results, r.team_id),
   }));
 
-  const matchesById = new Map(season.matches.map((m) => [m.id, m]));
+  const matchesById = new Map(matches.map((m) => [m.id, m]));
   const earlierHeadlines: HeadlinePair[] = input.earlierHeadlineIds.flatMap(
     (id) => {
       const m = matchesById.get(id);
@@ -564,14 +574,30 @@ async function getSeasonContext(
   const cached = cache.get(seasonId);
   if (cached) return cached;
 
-  const { data: seasonRow, error: seasonError } = await supabase
+  const { data, error } = await supabase
     .from("seasons")
     .select("start_ratings")
     .eq("id", seasonId)
     .maybeSingle();
-  if (seasonError) throw seasonError;
+  if (error) throw error;
 
-  // ADR 0014 D4: Elo folds oldest result first, ties on provider_match_id.
+  const context: SeasonContext = {
+    startRatings:
+      (data?.start_ratings as Record<string, number> | null) ?? null,
+    matches: null,
+  };
+  cache.set(seasonId, context);
+  return context;
+}
+
+// #236 D5: the season's matches, loaded once per pass and only when v5 can
+// run. ADR 0014 D4: Elo folds oldest result first, ties on provider_match_id.
+async function loadSeasonMatches(
+  supabase: SupabaseClient,
+  seasonId: string,
+  context: SeasonContext,
+): Promise<SeasonMatchRow[]> {
+  if (context.matches) return context.matches;
   const { data, error } = await supabase
     .from("matches")
     .select(
@@ -581,14 +607,8 @@ async function getSeasonContext(
     .order("kickoff_time")
     .order("provider_match_id");
   if (error) throw error;
-
-  const context: SeasonContext = {
-    startRatings:
-      (seasonRow?.start_ratings as Record<string, number> | null) ?? null,
-    matches: (data ?? []) as SeasonMatchRow[],
-  };
-  cache.set(seasonId, context);
-  return context;
+  context.matches = (data ?? []) as SeasonMatchRow[];
+  return context.matches;
 }
 
 interface RankSourceContext {
