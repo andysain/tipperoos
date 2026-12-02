@@ -283,6 +283,16 @@ export async function disposeSimulationWorld(
   const matchIds = [matchOneId, matchTwoId];
 
   await supabase.from("gameweeks").delete().in("id", created.gameweeks);
+  // Issue #236 D12: this world has no start_ratings, so selection takes the
+  // Headline v5 fallback and logs a sync_log failure row naming the
+  // competition. Matched by id: staging's sync_log is shared with real runs.
+  for (const competitionId of created.competitions) {
+    await supabase
+      .from("sync_log")
+      .delete()
+      .eq("sync_type", "selection")
+      .like("error_message", `%competition ${competitionId},%`);
+  }
   await supabase.from("scores").delete().in("match_id", matchIds);
   await supabase.from("picks").delete().in("match_id", matchIds);
   await supabase.from("players").delete().in("id", created.players);
@@ -336,7 +346,8 @@ export async function snapshotRowCounts(
 }
 
 /** Cleanup SQL for a kept world, safe to re-run (matches on sim provider markers). */
-const KEPT_WORLD_CLEANUP_SQL = `delete from scores where match_id in (select id from matches where provider_name = 'sim');
+const KEPT_WORLD_CLEANUP_SQL = `delete from sync_log where sync_type = 'selection' and exists (select 1 from competitions c where c.name like 'Sim Comp %' and sync_log.error_message like '%competition ' || c.id || ',%');
+delete from scores where match_id in (select id from matches where provider_name = 'sim');
 delete from picks where match_id in (select id from matches where provider_name = 'sim');
 delete from gameweeks where competition_id in (select id from competitions where name like 'Sim Comp %');
 delete from players where competition_id in (select id from competitions where name like 'Sim Comp %');

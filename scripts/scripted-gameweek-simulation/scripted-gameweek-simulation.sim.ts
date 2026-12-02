@@ -503,7 +503,7 @@ describe("scripted gameweek-simulation test (#22)", () => {
 
       const { data: gw2Rows, error: gw2Error } = await supabase
         .from("gameweeks")
-        .select("id, competition_id, match_1_id, match_2_id")
+        .select("id, competition_id, match_1_id, match_2_id, match_1_selection")
         .in("competition_id", [world.competitionAId, world.competitionBId])
         .eq("number", 2);
       if (gw2Error) throw gw2Error;
@@ -512,6 +512,14 @@ describe("scripted gameweek-simulation test (#22)", () => {
       // not through createSimulationWorld's own insert() helper.
       for (const row of gw2Rows ?? []) {
         world.created.gameweeks.push((row as { id: string }).id);
+      }
+      // Issue #236 D12: no start_ratings in this world, so the Headline v5
+      // fallback (the old rule) chose Match 1; v5 itself is covered by
+      // src/lib/gameweeks/select-next.test.ts.
+      for (const row of gw2Rows as {
+        match_1_selection: { method: string } | null;
+      }[]) {
+        expect(row.match_1_selection?.method, "fallback path").toBe("fallback");
       }
       for (const row of gw2Rows as { match_1_id: string | null }[]) {
         expect(
@@ -530,7 +538,7 @@ describe("scripted gameweek-simulation test (#22)", () => {
 
       const { data: gw2RowsAfter, error: gw2AfterError } = await supabase
         .from("gameweeks")
-        .select("id, competition_id, match_1_id, match_2_id")
+        .select("id, competition_id, match_1_id, match_2_id, match_1_selection")
         .in("competition_id", [world.competitionAId, world.competitionBId])
         .eq("number", 2);
       if (gw2AfterError) throw gw2AfterError;

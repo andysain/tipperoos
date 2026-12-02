@@ -722,7 +722,9 @@ describe("selectNextGameweekSlots Headline v5 (issue #236)", () => {
       (g) => g.number === 10 && g.competition_id === competition,
     );
 
-  beforeEach(() => vi.mocked(simulateSeason).mockClear());
+  beforeEach(() => {
+    vi.mocked(simulateSeason).mockClear();
+  });
 
   it("writes the v5 Headline, its reason and its selection record in one write", async () => {
     const { client, tables } = world();
@@ -737,8 +739,7 @@ describe("selectNextGameweekSlots Headline v5 (issue #236)", () => {
     expect(row?.match_1_id).not.toBe(OLD_RULE_PICK);
     expect(row?.match_2_id).not.toBe(TITLE_DECIDER);
     const reason = row?.match_1_reason as string;
-    expect(typeof reason).toBe("string");
-    expect(reason.length).toBeGreaterThan(0);
+    expect(reason).toBe("Title six-pointer: 1st v 2nd, 1 pt apart");
     expect(reason.length).toBeLessThanOrEqual(MAX_REASON_LENGTH);
     const record = row?.match_1_selection as {
       v: number;

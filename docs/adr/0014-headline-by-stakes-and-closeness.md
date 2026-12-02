@@ -1,6 +1,6 @@
 # The Headline is chosen by what rides on it and whether it could go either way
 
-**Status:** accepted 2026-12-01. ADR 0006's Match 1 rule stays live until the go-live issue in milestone "Headline v5" merges.
+**Status:** accepted 2026-12-01; live in weekly selection from issue #236 (2026-12). ADR 0006's Match 1 rule now runs only as the D8 fallback and for Gameweek 1 (D10).
 
 `docs/adr/0006-auto-selected-tipped-matches.md` chose Match 1 (the **Headline**) as the gameweek's fixture with the best average league position. That rule is cheap and explainable. But it cannot see the things that make a match worth tipping: a title race, a relegation decider, a top-four six-pointer, a leader who cannot afford to slip. It also happily picks a leaders-v-mid-table game that is close to a foregone conclusion. This ADR replaces ADR 0006's Match 1 rule and amends its "When selection runs" section. Everything else in ADR 0006 stands: Match 2 is a uniform random draw, picks are written once, a Skipped Slot works as before, and selection is per competition.
 

@@ -13,7 +13,7 @@ A Fixture selected for player predictions in a given Gameweek. Exactly two per G
 _Avoid_: Open Match, Selected Match
 
 **Match 1**:
-The Tipped Match auto-selected each Gameweek as the **Headline** — the Fixture whose two clubs have the best average league position (see `docs/adr/0006-auto-selected-tipped-matches.md` for the rule and its tiebreaks).
+The Tipped Match auto-selected each Gameweek as the **Headline** — the Fixture with the most riding on it that could still go either way, written with a one-line reason (see `docs/adr/0014-headline-by-stakes-and-closeness.md`). If that method can't run, it falls back, visibly, to ADR 0006's original rule: the Fixture whose two clubs have the best average league position.
 _Avoid_: Marquee match, Star Match (the first is broadcast jargon for a ten-year-old; the second hints at a deferred feature `docs/in-app-help-spec.md` says not to hint at). Both are fine casually and in ADRs — 0006 uses "marquee" throughout — just not on screen.
 
 **Match 2**:
