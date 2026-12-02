@@ -158,6 +158,7 @@ export function PickBoardSlotCard({
       now={new Date(nowIso)}
       provenance={slot.provenance}
       state={buildCardState(slot, locked)}
+      why={slot.why}
       onSave={async (homeScore, awayScore) => {
         try {
           await savePick(slot.match.id, homeScore, awayScore, {

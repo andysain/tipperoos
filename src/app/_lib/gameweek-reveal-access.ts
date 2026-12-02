@@ -4,6 +4,11 @@ import { isMatchLocked, picksForMatch } from "@/lib/competitions/scope";
 import { tippedSlots } from "@/lib/gameweeks/tipped-slots";
 import { scoreMatch } from "@/lib/scoring/match";
 import { deriveWeekOutcome } from "@/lib/gameweeks/week-outcome";
+import {
+  buildHeadlineWhy,
+  contenderIds,
+  type HeadlineWhy,
+} from "./headline-why";
 import { orderBoardSlots } from "@/lib/pick-board/order-slots";
 import type { WeekOutcome } from "@/lib/gameweeks/week-outcome";
 
@@ -50,6 +55,9 @@ export interface RevealMatch {
   /** Players in this competition who filed nothing. Only meaningful once
    *  locked; bots always pick, so they never appear here. */
   noPick: RevealPick[];
+  /** Why the Headline was chosen (ADR 0014 D9, issue #237); null on the
+   *  random slot and on any gameweek selected without a reason. */
+  why: HeadlineWhy | null;
 }
 
 export interface GameweekReveal {
@@ -72,7 +80,7 @@ export async function loadGameweekReveal(
   const { data: gw, error: gwError } = await supabase
     .from("gameweeks")
     .select(
-      "number, match_1_id, match_2_id, match_1_voided_at, match_2_voided_at",
+      "number, match_1_id, match_2_id, match_1_voided_at, match_2_voided_at, match_1_reason, match_1_selection",
     )
     .eq("competition_id", competitionId)
     .eq("season_id", seasonId)
@@ -86,24 +94,34 @@ export async function loadGameweekReveal(
   const slots = tippedSlots([gw]);
   if (slots.length === 0) return null;
   const matchIds = slots.map((s) => s.matchId);
+  // The Headline's runners-up ride along in the same matches query, so
+  // "why this match" adds no round trip (PERFORMANCE_TESTING_STANDARD).
+  const runnerUpIds = gw.match_1_reason
+    ? contenderIds(gw.match_1_selection)
+    : [];
 
   const { data: matchRows, error: matchError } = await supabase
     .from("matches")
     .select(
       "id, kickoff_time, team_a_score, team_b_score, team_a_id, team_b_id, " +
-        "team_a:teams!matches_team_a_id_fkey(name, short_code), " +
-        "team_b:teams!matches_team_b_id_fkey(name, short_code)",
+        "team_a:teams!matches_team_a_id_fkey(name, display_name, short_code), " +
+        "team_b:teams!matches_team_b_id_fkey(name, display_name, short_code)",
     )
-    .in("id", matchIds);
+    .in("id", Array.from(new Set([...matchIds, ...runnerUpIds])));
   if (matchError) throw matchError;
 
+  type Team = {
+    name: string;
+    display_name: string | null;
+    short_code: string | null;
+  };
   type Row = {
     id: string;
     kickoff_time: string;
     team_a_score: number | null;
     team_b_score: number | null;
-    team_a: { name: string; short_code: string | null } | null;
-    team_b: { name: string; short_code: string | null } | null;
+    team_a: Team | null;
+    team_b: Team | null;
   };
   const byId = new Map(
     ((matchRows ?? []) as unknown as Row[]).map((m) => [m.id, m]),
@@ -167,6 +185,26 @@ export async function loadGameweekReveal(
       locked,
       picks: all.filter((p) => p.homeScore !== null),
       noPick: all.filter((p) => p.homeScore === null && !p.isBot),
+      // Read here, not threaded through tippedSlots, to keep this display
+      // derivation out of src/lib/** (issue #237 D3).
+      why:
+        slot.provenance === "top_matchup"
+          ? buildHeadlineWhy(
+              (gw.match_1_reason as string | null) ?? null,
+              gw.match_1_selection,
+              (id) => {
+                const m = byId.get(id);
+                // Short club names ("Brighton") for the compact bar labels.
+                const short = (t: Team | null) =>
+                  t ? (t.display_name ?? t.name) : null;
+                const home = m && short(m.team_a);
+                const away = m && short(m.team_b);
+                return home && away ? `${home} v ${away}` : null;
+              },
+              (gw.match_2_id as string | null) ?? null,
+              slot.matchId,
+            )
+          : null,
     });
   }
 
