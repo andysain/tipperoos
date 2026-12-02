@@ -24,6 +24,8 @@ const SUPABASE_URL = requireEnv("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
 const PROVIDER_NAME = "football-data.org";
 const WARM_UP_SEASONS = 3;
+const PL_CLUBS = 20;
+const PL_MATCHES = 380;
 const FORCE = process.argv.includes("--force");
 
 const fetchFromFootballData = createFootballDataClient(FOOTBALL_DATA_API_KEY);
@@ -52,7 +54,7 @@ async function fetchSeasonResults(year) {
       ]),
     ),
   ];
-  if (clubIds.length !== 20 || finished.length !== 380) {
+  if (clubIds.length !== PL_CLUBS || finished.length !== PL_MATCHES) {
     throw new Error(
       `Season ${year}: expected 20 clubs and 380 finished matches, got ${clubIds.length} and ${finished.length}.`,
     );
@@ -102,7 +104,7 @@ async function main() {
     .in("id", currentTeamIds)
     .order("name");
   if (teamsError) throw teamsError;
-  if (currentTeamIds.length !== 20 || teams.length !== 20) {
+  if (currentTeamIds.length !== PL_CLUBS || teams.length !== PL_CLUBS) {
     throw new Error(
       `Expected 20 current clubs with teams rows, got ${currentTeamIds.length} clubs and ${teams.length} rows.`,
     );

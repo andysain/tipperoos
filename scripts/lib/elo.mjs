@@ -60,8 +60,8 @@ export function rollSeason(ratings, nextSeasonClubIds) {
   for (const [id, r] of Object.entries(ratings)) {
     regressed[id] = r + REGRESSION * (START_RATING - r);
   }
-  const next = new Set(nextSeasonClubIds);
-  const relegated = Object.keys(regressed).filter((id) => !next.has(id));
+  const staying = new Set(nextSeasonClubIds);
+  const relegated = Object.keys(regressed).filter((id) => !staying.has(id));
   const promoted = nextSeasonClubIds.filter((id) => !(id in regressed));
   if (promoted.length > 0 && relegated.length === 0) {
     throw new Error(

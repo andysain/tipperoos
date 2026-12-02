@@ -91,6 +91,39 @@ describe("foldRatings", () => {
     expect(input[0].providerMatchId).toBe("10");
   });
 
+  it("any input order gives the same ratings (invariant)", () => {
+    const mixed: EloResult[] = [
+      ...sameKickoff,
+      {
+        ...sameKickoff[0],
+        providerMatchId: "3",
+        kickoffTime: "2025-08-10T11:30:00Z",
+        homeId: "C",
+        awayId: "A",
+        homeGoals: 2,
+      },
+      {
+        ...sameKickoff[1],
+        providerMatchId: "20",
+        kickoffTime: "2025-08-23T16:30:00Z",
+        awayGoals: 4,
+      },
+    ];
+    const expected = foldRatings(start, mixed);
+    for (const order of [
+      [3, 2, 1, 0],
+      [1, 3, 0, 2],
+      [2, 0, 3, 1],
+    ]) {
+      expect(
+        foldRatings(
+          start,
+          order.map((i) => mixed[i]),
+        ),
+      ).toEqual(expected);
+    }
+  });
+
   it("no results returns an equal copy", () => {
     const out = foldRatings(start, []);
     expect(out).toEqual(start);
