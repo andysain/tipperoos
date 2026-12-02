@@ -18,7 +18,7 @@ export const CONSTANTS = {
   closenessFloor: 0.25,
   blendGameweeks: 10, // quality ranking blends from last season to live by GW11
   mismatch: 3,
-  slump: 1.5, // top-6-rated club: 3+ defeats or <= 3 pts from the last 5
+  slump: 1.5, // top-6-rated club: 3+ defeats, or <= 3 pts from its last 5 once it has played 5
   hot: 1, // top-half club: 4+ wins or >= 13 pts from the last 5
   formCap: 2,
   surprisePerPlace: 0.5,
@@ -58,6 +58,7 @@ export interface Form {
   winRun: number;
   lossRun: number;
   points5: number;
+  games5: number; // games behind points5 (fewer than 5 early in the season)
 }
 
 export interface ScoreClub {
@@ -197,6 +198,7 @@ export function formFromResults(
     winRun: run("W"),
     lossRun: run("L"),
     points5: outcomes.slice(0, 5).reduce((sum, o) => sum + points[o], 0),
+    games5: Math.min(outcomes.length, 5),
   };
 }
 
@@ -205,8 +207,10 @@ export function formBonus(club: {
   position: number;
   form: Form;
 }): number {
-  const { winRun, lossRun, points5 } = club.form;
-  if (club.eloRank <= 6 && (lossRun >= 3 || points5 <= 3))
+  const { winRun, lossRun, points5, games5 } = club.form;
+  // Points from the last 5 only count once there are 5: one opening defeat
+  // isn't a slump (a deliberate change from headline.py:187, #235).
+  if (club.eloRank <= 6 && (lossRun >= 3 || (games5 >= 5 && points5 <= 3)))
     return CONSTANTS.slump;
   if (club.position <= 10 && (winRun >= 4 || points5 >= 13))
     return CONSTANTS.hot;

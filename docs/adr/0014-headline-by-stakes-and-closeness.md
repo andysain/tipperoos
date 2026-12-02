@@ -50,7 +50,7 @@ quality   = −min(average quality-ranking position of the two clubs, 12)
             blending linearly to ½ live position + ½ Elo rank by GW11
 intrigue  = −3 · (1 − closeness)/0.75                           mismatch
             + form: the larger of the two clubs' bonuses (so at most 1.5):
-              1.5 for a top-6-rated club on 3+ league defeats or ≤ 3 pts from its last 5,
+              1.5 for a top-6-rated club on 3+ league defeats, or ≤ 3 pts from its last 5 once it has played 5,
               1.0 for a top-half club on 4+ league wins or ≥ 13 pts from its last 5
             + surprise, up to 2: 0.5 per place a top-7 club sits above its Elo rank, from GW6
 rotation  = −1.5 per club per appearance in this competition's previous two Headlines
@@ -60,7 +60,7 @@ rotation  = −1.5 per club per appearance in this competition's previous two He
 
 - **Ties** break on the better single club, then earliest kickoff, then `Number(provider_match_id)`. That's ADR 0006's order.
 - **All constants live in one block** with a method version (`headline-v5`), stored with every selection (D7). The derby list is part of that block (`src/lib/match-selection/score.ts`), keyed by football-data team id.
-- **Where this prose and `research/headline-match/headline.py` differ, the Python is the method.** It produced the backtested picks (#235).
+- **Where this prose and `research/headline-match/headline.py` differ, the Python is the method,** except where noted. It produced the backtested picks (#235). One deliberate exception: the research's points-from-last-5 slump also fired before a club had played 5, so one GW1 defeat counted as a slump. It changed none of the 60 clear-margin backtested picks.
 - **These values were tuned by eye** on two and a third seasons. They are expected to move, and a change to any of them is a new method version, not a new ADR.
 
 ### D3 — Stakes are measured across the whole league, by simulation
