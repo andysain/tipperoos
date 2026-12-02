@@ -96,7 +96,7 @@ How each choice was made:
   - It starts from `seasons.start_ratings` (jsonb, `{team_id: rating}`) and works through this season's completed results ordered by `kickoff_time`, then `provider_match_id`.
   - Settings: K 20, multiplied by (1 + ln(1 + goal margin)), home advantage 60.
   - No running rating is stored, so a corrected result fixes itself.
-  - `start_ratings` is written once per season by a JS seed script. It warms Elo up over the three previous seasons the free tier serves, regresses each club 20% towards the mean at each season boundary, and starts a promoted club at the average rating of the clubs relegated the season before. That's the research model's own rule.
+  - `start_ratings` is written once per season by a JS seed script. It warms Elo up over the three previous seasons the free tier serves, regresses each club 20% towards the mean at each season boundary, and starts a promoted club at the average rating of the clubs relegated the season before. The per-match update matches the research model. The seeding is deliberately simpler (#234): three PL-only seasons from 1500, and every promoted club at the relegated average. The research warms up over the whole league pyramid from 1888, so its promoted clubs keep their own Championship ratings.
 - **Last season's finish:** `teams.previous_season_position`.
 - **Form:** league results from `matches`.
 - **Derbies:** a constant list in code.

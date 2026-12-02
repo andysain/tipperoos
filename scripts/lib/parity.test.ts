@@ -14,6 +14,11 @@ import {
   chooseRankSource as chooseRankSourceJs,
 } from "./match-selection.mjs";
 import {
+  expectedHome as expectedHomeJs,
+  updateElo as updateEloJs,
+  foldRatings as foldRatingsJs,
+} from "./elo.mjs";
+import {
   hashSecret as hashSecretTs,
   verifySecret as verifySecretTs,
 } from "@/lib/auth/scrypt-secret";
@@ -27,6 +32,11 @@ import {
   selectMatch2 as selectMatch2Ts,
   chooseRankSource as chooseRankSourceTs,
 } from "@/lib/match-selection/rules";
+import {
+  expectedHome as expectedHomeTs,
+  updateElo as updateEloTs,
+  foldRatings as foldRatingsTs,
+} from "@/lib/match-selection/elo";
 
 // scripts/lib/*.mjs is a dependency-free mirror of src/lib/auth/* (see
 // issue #79 -- those modules are `import "server-only"`-guarded and can't
@@ -163,5 +173,65 @@ describe("selectTopMatchup / selectMatch2 / chooseRankSource parity", () => {
     for (const params of cases) {
       expect(chooseRankSourceJs(params)).toBe(chooseRankSourceTs(params));
     }
+  });
+});
+
+describe("elo parity (issue #234)", () => {
+  const pairs: [number, number][] = [
+    [1500, 1500],
+    [1600, 1500],
+    [1400, 1720.5],
+  ];
+  const scores: [number, number][] = [
+    [0, 0],
+    [1, 1],
+    [4, 0],
+    [0, 1],
+    [2, 5],
+  ];
+
+  it.each(pairs)("expectedHome agrees on %d v %d", (home, away) => {
+    expect(expectedHomeJs(home, away)).toBe(expectedHomeTs(home, away));
+  });
+
+  it.each(scores)("updateElo agrees on a %d-%d result", (hg, ag) => {
+    for (const [home, away] of pairs) {
+      expect(updateEloJs(home, away, hg, ag)).toEqual(
+        updateEloTs(home, away, hg, ag),
+      );
+    }
+  });
+
+  it("foldRatings agrees, including a kickoff tie", () => {
+    const start = { a: 1550, b: 1480, c: 1470 };
+    const results = [
+      {
+        homeId: "b",
+        awayId: "c",
+        homeGoals: 1,
+        awayGoals: 0,
+        kickoffTime: "2025-08-16T14:00:00Z",
+        providerMatchId: "10",
+      },
+      {
+        homeId: "a",
+        awayId: "b",
+        homeGoals: 3,
+        awayGoals: 3,
+        kickoffTime: "2025-08-16T14:00:00Z",
+        providerMatchId: "9",
+      },
+      {
+        homeId: "c",
+        awayId: "a",
+        homeGoals: 2,
+        awayGoals: 0,
+        kickoffTime: "2025-08-10T11:30:00Z",
+        providerMatchId: "3",
+      },
+    ];
+    expect(foldRatingsJs(start, results)).toEqual(
+      foldRatingsTs(start, results),
+    );
   });
 });
